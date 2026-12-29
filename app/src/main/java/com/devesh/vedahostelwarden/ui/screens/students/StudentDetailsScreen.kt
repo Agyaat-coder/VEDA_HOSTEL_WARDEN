@@ -43,7 +43,9 @@ fun StudentDetailsScreen(
         topBar = {
             VedaTopBar(
                 title = "Student Profile",
-                subtitle = student?.rollNumber ?: "",
+                subtitle = student?.rollNumber?.takeIf { it.isNotBlank() }
+                    ?: student?.roomNumber?.takeIf { it.isNotBlank() }?.let { "Room ${com.devesh.vedahostelwarden.data.util.RoomUtils.formatRoomNumber(it)}" }
+                    ?: "",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )
@@ -104,22 +106,32 @@ fun StudentDetailsScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "Roll No: ${student.rollNumber}",
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                            if (student.rollNumber.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Roll No: ${student.rollNumber}",
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 )
-                            )
+                            } else if (student.joinedVia == "HOSTEL_CODE") {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Joined via Hostel Code",
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                )
+                            }
                             Spacer(modifier = Modifier.height(VedaSpacing.xs))
                             StudentStatusChip(status = student.activationStatus)
                         }
                     }
                 }
 
-                // Activation Code / Status Box
-                when (student.activationStatus) {
-                    ActivationStatus.PENDING_ACTIVATION -> {
+                // Activation Code / Status Box (hide legacy Activation Code card for ACTIVE or HOSTEL_CODE students)
+                when {
+                    student.activationStatus == ActivationStatus.PENDING_ACTIVATION && student.joinedVia != "HOSTEL_CODE" -> {
                         VedaCard(
                             backgroundColor = MaterialTheme.colorScheme.raisedSurface,
                             borderColor = MaterialTheme.colorScheme.warning
@@ -190,7 +202,7 @@ fun StudentDetailsScreen(
                         }
                     }
 
-                    ActivationStatus.ACTIVE -> {
+                    student.activationStatus == ActivationStatus.ACTIVE -> {
                         VedaCard(
                             backgroundColor = MaterialTheme.colorScheme.raisedSurface,
                             borderColor = MaterialTheme.colorScheme.success
@@ -233,7 +245,7 @@ fun StudentDetailsScreen(
                         }
                     }
 
-                    ActivationStatus.INACTIVE -> {
+                    else -> {
                         VedaCard(
                             backgroundColor = MaterialTheme.colorScheme.raisedSurface,
                             borderColor = MaterialTheme.colorScheme.error
@@ -292,11 +304,23 @@ fun StudentDetailsScreen(
                     Spacer(modifier = Modifier.height(VedaSpacing.md))
 
                     DetailItem("Hostel Name", student.hostelName, Icons.Filled.Home)
+                    if (student.fatherName.isNotBlank()) {
+                        DetailItem("Father's Name", student.fatherName, Icons.Filled.Person)
+                    }
+                    if (student.joinedVia == "HOSTEL_CODE") {
+                        DetailItem(
+                            "Joined Via",
+                            if (student.hostelCode.isNotBlank()) "Hostel Code (${student.hostelCode})" else "Hostel Code",
+                            Icons.Filled.Key
+                        )
+                    }
                     val roomText = if (student.roomNumber.isNotBlank()) "Room ${com.devesh.vedahostelwarden.data.util.RoomUtils.formatRoomNumber(student.roomNumber)}${if (student.floor.isNotBlank()) " • ${student.floor}" else ""}" else "Unassigned"
                     DetailItem("Room & Floor", roomText, Icons.Filled.MeetingRoom)
                     DetailItem("Course & Branch", "${student.course} - ${student.branch}", Icons.Filled.School)
                     DetailItem("Academic Year", student.year, Icons.Filled.CalendarToday)
-                    DetailItem("Email Address", student.email, Icons.Filled.Email)
+                    if (student.email.isNotBlank()) {
+                        DetailItem("Email Address", student.email, Icons.Filled.Email)
+                    }
                     DetailItem("Phone Number", student.phone, Icons.Filled.Phone)
                 }
 

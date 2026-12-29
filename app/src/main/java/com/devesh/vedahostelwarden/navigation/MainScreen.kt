@@ -34,8 +34,6 @@ fun MainScreen(
     profileViewModel: ProfileViewModel,
     onNavigateToCreateHostel: () -> Unit,
     onNavigateToEditHostel: () -> Unit,
-    onNavigateToAddStudent: () -> Unit,
-    onNavigateToImportStudents: () -> Unit,
     onNavigateToStudentDetails: (String) -> Unit,
     onNavigateToCreateSession: () -> Unit,
     onNavigateToLiveAttendance: (String) -> Unit,
@@ -128,19 +126,11 @@ fun MainScreen(
             )
         },
         floatingActionButton = {
-            when (currentRoute) {
-                BottomNavItem.Students.route -> {
-                    VedaFab(
-                        onClick = onNavigateToAddStudent,
-                        contentDescription = "Add Student"
-                    )
-                }
-                BottomNavItem.Notices.route -> {
-                    VedaFab(
-                        onClick = onNavigateToCreateNotice,
-                        contentDescription = "Create Notice"
-                    )
-                }
+            if (currentRoute == BottomNavItem.Notices.route) {
+                VedaFab(
+                    onClick = onNavigateToCreateNotice,
+                    contentDescription = "Create Notice"
+                )
             }
         },
         containerColor = MaterialTheme.colorScheme.background
@@ -155,11 +145,10 @@ fun MainScreen(
                 0 -> DashboardScreen(
                     dashboardViewModel = dashboardViewModel,
                     onNavigateToCreateHostel = onNavigateToCreateHostel,
+                    onNavigateToHostelManagement = onNavigateToHostel,
                     onNavigateToStudents = {
                         coroutineScope.launch { pagerState.animateScrollToPage(1) }
                     },
-                    onNavigateToImportStudents = onNavigateToImportStudents,
-                    onNavigateToAddStudent = onNavigateToAddStudent,
                     onNavigateToAttendance = {
                         coroutineScope.launch { pagerState.animateScrollToPage(2) }
                     },
@@ -172,8 +161,7 @@ fun MainScreen(
                 )
                 1 -> StudentListScreen(
                     studentViewModel = studentViewModel,
-                    onNavigateToAddStudent = onNavigateToAddStudent,
-                    onNavigateToImportStudents = onNavigateToImportStudents,
+                    hostelViewModel = hostelViewModel,
                     onNavigateToStudentDetails = onNavigateToStudentDetails
                 )
                 2 -> AttendanceMainScreen(
@@ -193,7 +181,6 @@ fun MainScreen(
                     onNavigateToStudents = {
                         coroutineScope.launch { pagerState.animateScrollToPage(1) }
                     },
-                    onNavigateToImportStudents = onNavigateToImportStudents,
                     onNavigateToHostel = onNavigateToHostel,
                     onNavigateToRooms = onNavigateToRooms,
                     onNavigateToContacts = onNavigateToContacts,

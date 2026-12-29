@@ -1,11 +1,16 @@
 package com.devesh.vedahostelwarden
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -19,14 +24,24 @@ import androidx.compose.ui.platform.LocalContext
 import com.devesh.vedahostelwarden.data.repository.AppLanguage
 import com.devesh.vedahostelwarden.data.repository.ThemeMode
 import com.devesh.vedahostelwarden.data.repository.UserPreferencesRepository
+import com.devesh.vedahostelwarden.data.repository.WardenNotificationPreferences
 import com.devesh.vedahostelwarden.data.util.LocaleHelper
+import com.devesh.vedahostelwarden.data.util.WardenNotificationManager
 import com.devesh.vedahostelwarden.navigation.AppNavHost
 import com.devesh.vedahostelwarden.ui.theme.VEDAHOSTELWARDENTheme
 
 class MainActivity : ComponentActivity() {
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ -> }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        WardenNotificationPreferences.init(applicationContext)
+        WardenNotificationManager.createNotificationChannels(applicationContext)
+        requestNotificationPermissionIfNeeded()
         com.devesh.vedahostelwarden.data.repository.RepositoryProvider.init(applicationContext)
         val userPrefs = UserPreferencesRepository(applicationContext)
         setContent {
@@ -53,6 +68,18 @@ class MainActivity : ComponentActivity() {
                         AppNavHost()
                     }
                 }
+            }
+        }
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
     }

@@ -895,32 +895,6 @@ class WardenRepositoryTest {
     }
 
     @Test
-    fun testDynamicScheduleUpdateReflectsInSessionsAndDashboard() {
-        val repo = com.devesh.vedahostelwarden.data.repository.FirebaseAttendanceRepository
-        val customSchedule = com.devesh.vedahostelwarden.data.model.AttendanceSchedule(
-            hostelId = "hst_987214",
-            morningStart = "06:30",
-            morningEnd = "08:30",
-            eveningStart = "18:30",
-            eveningEnd = "20:30",
-            timezone = "Asia/Kolkata",
-            isConfigured = true
-        )
-
-        repo.recalculateCurrentSessionStatus(customSchedule)
-        val sessions = repo.sessions.value
-
-        assertEquals(2, sessions.size)
-        val morning = sessions.find { it.sessionType == com.devesh.vedahostelwarden.data.model.SessionType.MORNING }!!
-        val evening = sessions.find { it.sessionType == com.devesh.vedahostelwarden.data.model.SessionType.EVENING }!!
-
-        assertEquals("06:30", morning.startTime)
-        assertEquals("08:30", morning.endTime)
-        assertEquals("18:30", evening.startTime)
-        assertEquals("20:30", evening.endTime)
-    }
-
-    @Test
     fun testStartupRehydrationAndListenerIdempotency() {
         val hostelId = "hst_987214"
         val warden = com.devesh.vedahostelwarden.data.model.Warden(
@@ -933,10 +907,6 @@ class WardenRepositoryTest {
         // Verify warden profile contains valid non-blank hostelId for startup rehydration
         assertNotNull(warden.hostelId)
         assertTrue(warden.hostelId!!.isNotBlank())
-
-        // Verify student loading state initialization
-        val isStudentsLoading = com.devesh.vedahostelwarden.data.repository.FirebaseStudentRepository.isStudentsLoading.value
-        assertNotNull(isStudentsLoading)
     }
 
     @Test

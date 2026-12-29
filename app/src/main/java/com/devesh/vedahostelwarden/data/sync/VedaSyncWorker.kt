@@ -7,6 +7,7 @@ import androidx.work.WorkerParameters
 import com.devesh.vedahostelwarden.data.local.VedaDatabase
 import com.devesh.vedahostelwarden.data.local.entity.SyncQueueEntity
 import com.devesh.vedahostelwarden.data.util.AttendanceScheduleValidator
+import com.devesh.vedahostelwarden.data.util.HostelCodeGenerator
 import com.devesh.vedahostelwarden.data.util.RoomUtils
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -14,6 +15,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.tasks.await
 
 class VedaSyncWorker(
@@ -64,6 +66,7 @@ class VedaSyncWorker(
             pass++
             val pendingItems = db.syncQueueDao().getPendingSyncItems()
                 .filter { it.retryCount < MAX_RETRIES && it.queueId !in failedIdsThisRun }
+                .sortedBy { if (it.entityType == "HOSTEL") 0 else 1 }
 
             if (pendingItems.isEmpty()) {
                 if (pass == 1) {
@@ -529,67 +532,59 @@ class VedaSyncWorker(
         val hostelRef = firestore.collection("hostels").document(hostelId)
 
         return try {
+            var targetHostelId = hostelId
+            var targetHostelRef = hostelRef
+            var resolvedHostelCode = HostelCodeGenerator.normalize(hostel.hostelCode)
             if (item.operation == "INSERT") {
                 val ownerUid = hostel.wardenId.ifBlank { currentUid }
                 val wardenRef = firestore.collection("wardens").document(ownerUid)
+                if (resolvedHostelCode.isBlank()) {
+                    resolvedHostelCode = HostelCodeGenerator.generate(hostel.name)
+                }
 
-                firestore.runTransaction { tx ->
-                    val snap = tx.get(hostelRef)
-                    if (!snap.exists()) {
-                        val createData = hashMapOf<String, Any?>(
-                            "hostelId" to hostelId,
-                            "name" to hostel.name,
-                            "location" to hostel.location,
-                            "address" to hostel.address,
-                            "city" to hostel.city,
-                            "state" to hostel.state,
-                            "pinCode" to hostel.pinCode,
-                            "description" to hostel.description,
-                            "createdBy" to ownerUid,
-                            "wardenId" to ownerUid,
-                            "wardenName" to hostel.wardenName,
-                            "totalFloors" to hostel.totalFloors,
-                            "totalRooms" to hostel.totalRooms,
-                            "totalStudents" to hostel.totalStudents,
-                            "occupancyPercentage" to hostel.occupancyPercentage,
-                            "createdAt" to FieldValue.serverTimestamp(),
-                            "updatedAt" to FieldValue.serverTimestamp(),
-                            "isActive" to hostel.isActive
-                        )
-                        tx.set(hostelRef, createData)
-                    } else {
-                        // Retry safety: preserve immutable ownership fields (createdBy, wardenId, createdAt)
-                        val updateData = mapOf<String, Any?>(
-                            "name" to hostel.name,
-                            "location" to hostel.location,
-                            "address" to hostel.address,
-                            "city" to hostel.city,
-                            "state" to hostel.state,
-                            "pinCode" to hostel.pinCode,
-                            "description" to hostel.description,
-                            "wardenName" to hostel.wardenName,
-                            "totalFloors" to hostel.totalFloors,
-                            "totalRooms" to hostel.totalRooms,
-                            "totalStudents" to hostel.totalStudents,
-                            "occupancyPercentage" to hostel.occupancyPercentage,
-                            "updatedAt" to FieldValue.serverTimestamp(),
-                            "isActive" to hostel.isActive
-                        )
-                        tx.update(hostelRef, updateData)
-                    }
-                    tx.update(
-                        wardenRef,
-                        mapOf(
-                            "hostelId" to hostelId,
-                            "hostelName" to hostel.name,
-                            "updatedAt" to FieldValue.serverTimestamp()
-                        )
+                // Do NOT call tx.get(hostelRef) before creation: firestore.rules denies GET on
+                // non-existent hostel docs because isHostelWarden(hostelId) checks exists(hostel).
+                // Use the rule-allowed list query (whereEqualTo("createdBy", ownerUid)) instead.
+                val existingQuery = firestore.collection("hostels")
+                    .whereEqualTo("createdBy", ownerUid)
+                    .limit(1)
+                    .get(Source.SERVER)
+                    .await()
+
+                val batch = firestore.batch()
+                if (existingQuery.isEmpty) {
+                    val createData = hashMapOf<String, Any?>(
+                        "hostelId" to targetHostelId,
+                        "name" to hostel.name,
+                        "location" to hostel.location,
+                        "address" to hostel.address,
+                        "city" to hostel.city,
+                        "state" to hostel.state,
+                        "pinCode" to hostel.pinCode,
+                        "description" to hostel.description,
+                        "createdBy" to ownerUid,
+                        "wardenId" to ownerUid,
+                        "wardenName" to hostel.wardenName,
+                        "hostelCode" to resolvedHostelCode,
+                        "totalFloors" to hostel.totalFloors,
+                        "totalRooms" to hostel.totalRooms,
+                        "totalStudents" to hostel.totalStudents,
+                        "occupancyPercentage" to hostel.occupancyPercentage,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                        "isActive" to hostel.isActive
                     )
-                }.await()
-            } else {
-                // UPDATE: NEVER overwrite immutable ownership fields (createdBy, wardenId, hostelId, createdAt)
-                hostelRef.update(
-                    mapOf<String, Any?>(
+                    batch.set(targetHostelRef, createData)
+                } else {
+                    // Retry safety: reuse existing owned hostel and preserve immutable ownership fields
+                    val snap = existingQuery.documents[0]
+                    targetHostelId = snap.id
+                    targetHostelRef = firestore.collection("hostels").document(targetHostelId)
+                    val existingCode = snap.getString("hostelCode")?.trim()?.uppercase().orEmpty()
+                    if (existingCode.isNotBlank()) {
+                        resolvedHostelCode = existingCode
+                    }
+                    val updateData = hashMapOf<String, Any?>(
                         "name" to hostel.name,
                         "location" to hostel.location,
                         "address" to hostel.address,
@@ -605,10 +600,86 @@ class VedaSyncWorker(
                         "updatedAt" to FieldValue.serverTimestamp(),
                         "isActive" to hostel.isActive
                     )
-                ).await()
+                    if (resolvedHostelCode.isNotBlank() && existingCode.isBlank()) {
+                        updateData["hostelCode"] = resolvedHostelCode
+                    }
+                    batch.update(targetHostelRef, updateData)
+                }
+                batch.update(
+                    wardenRef,
+                    mapOf(
+                        "hostelId" to targetHostelId,
+                        "hostelName" to hostel.name,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                batch.commit().await()
+
+                // Ensure hostelCodes/{CODE} exists AFTER hostel creation so isHostelWarden passes
+                if (resolvedHostelCode.isNotBlank()) {
+                    var candidate = resolvedHostelCode
+                    var registered = false
+                    repeat(5) {
+                        if (registered) return@repeat
+                        val codeRef = firestore.collection("hostelCodes").document(candidate)
+                        val codeSnap = codeRef.get().await()
+                        if (!codeSnap.exists()) {
+                            codeRef.set(
+                                hashMapOf<String, Any>(
+                                    "code" to candidate,
+                                    "hostelId" to targetHostelId,
+                                    "hostelName" to hostel.name,
+                                    "wardenName" to hostel.wardenName,
+                                    "isActive" to true,
+                                    "createdBy" to ownerUid,
+                                    "updatedAt" to FieldValue.serverTimestamp()
+                                )
+                            ).await()
+                            if (candidate != resolvedHostelCode) {
+                                targetHostelRef.update("hostelCode", candidate).await()
+                            }
+                            resolvedHostelCode = candidate
+                            registered = true
+                        } else if (codeSnap.getString("hostelId") == targetHostelId) {
+                            // Already registered for this hostel; do not overwrite isActive
+                            registered = true
+                        } else {
+                            candidate = HostelCodeGenerator.generate(hostel.name)
+                        }
+                    }
+                }
+            } else {
+                // UPDATE: NEVER overwrite immutable ownership fields (createdBy, wardenId, hostelId, createdAt)
+                val updateData = hashMapOf<String, Any?>(
+                    "name" to hostel.name,
+                    "location" to hostel.location,
+                    "address" to hostel.address,
+                    "city" to hostel.city,
+                    "state" to hostel.state,
+                    "pinCode" to hostel.pinCode,
+                    "description" to hostel.description,
+                    "wardenName" to hostel.wardenName,
+                    "totalFloors" to hostel.totalFloors,
+                    "totalRooms" to hostel.totalRooms,
+                    "totalStudents" to hostel.totalStudents,
+                    "occupancyPercentage" to hostel.occupancyPercentage,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                    "isActive" to hostel.isActive
+                )
+                if (resolvedHostelCode.isNotBlank()) {
+                    updateData["hostelCode"] = resolvedHostelCode
+                }
+                targetHostelRef.update(updateData).await()
             }
 
-            db.hostelDao().insertHostel(hostel.copy(syncState = "SYNCED", lastSyncedAt = System.currentTimeMillis()))
+            db.hostelDao().insertHostel(
+                hostel.copy(
+                    hostelId = targetHostelId,
+                    hostelCode = resolvedHostelCode,
+                    syncState = "SYNCED",
+                    lastSyncedAt = System.currentTimeMillis()
+                )
+            )
             SyncOutcome.Success
         } catch (e: Exception) {
             classifyException(e, "Error syncing hostel $hostelId")

@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface StudentDao {
 
-    @Query("SELECT * FROM students WHERE hostelId = :hostelId ORDER BY rollNumber ASC")
+    @Query("SELECT * FROM students WHERE hostelId = :hostelId ORDER BY CASE WHEN TRIM(rollNumber) = '' THEN 1 ELSE 0 END ASC, rollNumber ASC, fullName ASC")
     fun getStudentsFlow(hostelId: String): Flow<List<StudentEntity>>
 
     @Query("SELECT * FROM students WHERE studentId = :studentId")
@@ -31,7 +31,7 @@ interface StudentDao {
     @Query("DELETE FROM students WHERE studentId = :studentId")
     suspend fun deleteStudent(studentId: String)
 
-    @Query("SELECT * FROM students WHERE hostelId = :hostelId AND (fullName LIKE '%' || :query || '%' OR rollNumber LIKE '%' || :query || '%' OR roomNumber LIKE '%' || :query || '%') ORDER BY rollNumber ASC")
+    @Query("SELECT * FROM students WHERE hostelId = :hostelId AND (fullName LIKE '%' || :query || '%' OR rollNumber LIKE '%' || :query || '%' OR roomNumber LIKE '%' || :query || '%') ORDER BY CASE WHEN TRIM(rollNumber) = '' THEN 1 ELSE 0 END ASC, rollNumber ASC, fullName ASC")
     suspend fun searchStudents(hostelId: String, query: String): List<StudentEntity>
 
     @Query("SELECT COUNT(*) FROM students WHERE hostelId = :hostelId")

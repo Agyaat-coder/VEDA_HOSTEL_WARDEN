@@ -271,15 +271,51 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // ===== Student UID Authorization Mapping (Cloud Function-managed) =====
+    // ===== Public Hostel Code Lookup (Spark-safe, no enumeration) =====
+    match /hostelCodes/{code} {
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated() &&
+        !isAnonymousAuth() &&
+        !hasStudentMapping() &&
+        resource.data.createdBy == request.auth.uid;
+
+      allow create, update: if isHostelWarden(request.resource.data.hostelId) &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.code == code &&
+        request.resource.data.hostelId is string &&
+        request.resource.data.hostelId.size() > 0 &&
+        request.resource.data.isActive is bool;
+
+      allow delete: if isHostelWarden(resource.data.hostelId);
+    }
+
+    // ===== Student UID Authorization Mapping (Spark-safe self-join via hostelCode) =====
     match /studentUsers/{userUid} {
       // Allow any authenticated user to directly GET their own mapping (including when nonexistent).
       allow get: if request.auth != null &&
         request.auth.uid == userUid;
       allow list: if false;
 
-      // Creation and deletion are restricted exclusively to trusted Cloud Functions (Admin SDK).
-      allow create, delete: if false;
+      allow create: if isOwner(userUid) &&
+        !exists(/databases/$(database)/documents/wardens/$(userUid)) &&
+        !hasStudentMapping() &&
+        request.resource.data.keys().hasAll([
+          'studentUid', 'studentId', 'hostelId', 'hostelCode', 'isActivated', 'isActive'
+        ]) &&
+        request.resource.data.studentUid == userUid &&
+        request.resource.data.studentId == userUid &&
+        request.resource.data.isActivated == true &&
+        request.resource.data.isActive == true &&
+        request.resource.data.hostelId is string &&
+        request.resource.data.hostelId.size() > 0 &&
+        request.resource.data.hostelCode is string &&
+        request.resource.data.hostelCode.size() >= 4 &&
+        exists(/databases/$(database)/documents/hostelCodes/$(request.resource.data.hostelCode)) &&
+        get(/databases/$(database)/documents/hostelCodes/$(request.resource.data.hostelCode)).data.hostelId == request.resource.data.hostelId &&
+        get(/databases/$(database)/documents/hostelCodes/$(request.resource.data.hostelCode)).data.isActive == true &&
+        existsAfter(/databases/$(database)/documents/hostels/$(request.resource.data.hostelId)/students/$(userUid));
+
+      allow delete: if false;
 
       // Preserved for Student app FCM token, notification preferences, and email updates only.
       // Authorization fields (studentId, hostelId, studentUid, isActivated, isActive) remain immutable.
@@ -349,13 +385,46 @@ service cloud.firestore {
       match /students/{studentId} {
         allow read: if isHostelWarden(hostelId) || isSelfStudent(hostelId, studentId);
 
-        allow create: if isHostelWarden(hostelId) &&
+        allow create: if (
+          isHostelWarden(hostelId) &&
           (!('hostelId' in request.resource.data) || request.resource.data.hostelId == hostelId) &&
           (!('studentId' in request.resource.data) || request.resource.data.studentId == studentId) &&
           (!('activated' in request.resource.data) || request.resource.data.activated == false) &&
           (!('isActivated' in request.resource.data) || request.resource.data.isActivated == false) &&
           (!('studentUid' in request.resource.data) || request.resource.data.studentUid == null) &&
-          !('activationCode' in request.resource.data);
+          !('activationCode' in request.resource.data)
+        ) || (
+          isOwner(studentId) &&
+          !exists(/databases/$(database)/documents/wardens/$(request.auth.uid)) &&
+          !hasStudentMapping() &&
+          request.resource.data.studentUid == request.auth.uid &&
+          request.resource.data.studentId == studentId &&
+          request.resource.data.hostelId == hostelId &&
+          request.resource.data.hostelCode is string &&
+          request.resource.data.hostelCode.size() >= 4 &&
+          exists(/databases/$(database)/documents/hostelCodes/$(request.resource.data.hostelCode)) &&
+          get(/databases/$(database)/documents/hostelCodes/$(request.resource.data.hostelCode)).data.hostelId == hostelId &&
+          get(/databases/$(database)/documents/hostelCodes/$(request.resource.data.hostelCode)).data.isActive == true &&
+          request.resource.data.activated == true &&
+          request.resource.data.isActivated == true &&
+          request.resource.data.isActive == true &&
+          request.resource.data.deactivated == false &&
+          request.resource.data.activationStatus == 'ACTIVATED' &&
+          request.resource.data.joinedVia == 'HOSTEL_CODE' &&
+          request.resource.data.fullName is string &&
+          request.resource.data.fullName.size() >= 2 &&
+          request.resource.data.fatherName is string &&
+          request.resource.data.fatherName.size() >= 2 &&
+          request.resource.data.branch is string &&
+          request.resource.data.branch.size() >= 1 &&
+          request.resource.data.roomNumber is string &&
+          request.resource.data.roomNumber.size() >= 1 &&
+          request.resource.data.phone is string &&
+          request.resource.data.phone.size() >= 10 &&
+          existsAfter(/databases/$(database)/documents/studentUsers/$(request.auth.uid)) &&
+          getAfter(/databases/$(database)/documents/studentUsers/$(request.auth.uid)).data.hostelId == hostelId &&
+          getAfter(/databases/$(database)/documents/studentUsers/$(request.auth.uid)).data.studentId == studentId
+        );
 
         allow update: if (
           isHostelWarden(hostelId) && (

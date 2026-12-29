@@ -109,13 +109,16 @@ class AuthViewModel(
 class DashboardViewModel(
     authRepo: AuthRepository = FirebaseAuthRepository,
     studentRepo: StudentRepository = RepositoryProvider.studentRepository,
-    hostelRepo: HostelRepository = RepositoryProvider.hostelRepository,
+    private val hostelRepo: HostelRepository = RepositoryProvider.hostelRepository,
     attendanceRepo: AttendanceRepository = RepositoryProvider.attendanceRepository,
     noticeRepo: NoticeRepository = RepositoryProvider.noticeRepository
 ) : ViewModel() {
 
     val warden: StateFlow<Warden?> = authRepo.currentWarden
     val hostel: StateFlow<Hostel?> = hostelRepo.hostel
+    val hostelCodeActive: StateFlow<Boolean?> =
+        (hostelRepo as? LocalFirstHostelRepository)?.hostelCodeActive
+            ?: MutableStateFlow<Boolean?>(null).asStateFlow()
     val students: StateFlow<List<Student>> = studentRepo.students
     val sessions: StateFlow<List<AttendanceSession>> = attendanceRepo.sessions
     val activeSession: StateFlow<AttendanceSession?> = attendanceRepo.activeSession
@@ -123,6 +126,24 @@ class DashboardViewModel(
     val notices: StateFlow<List<Notice>> = noticeRepo.notices
     val contacts: StateFlow<List<HostelContact>> = hostelRepo.contacts
     val messMenu: StateFlow<List<MessMenu>> = RepositoryProvider.hostelRepository.messMenu
+
+    fun refreshHostelCodeStatus() {
+        viewModelScope.launch {
+            (hostelRepo as? LocalFirstHostelRepository)?.refreshHostelCodeStatus()
+        }
+    }
+
+    fun generateHostelCode(
+        onSuccess: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val res = (hostelRepo as? LocalFirstHostelRepository)?.generateOrBackfillHostelCode()
+                ?: Result.failure(Exception("Hostel code generation unavailable."))
+            res.onSuccess { onSuccess(it) }
+                .onFailure { onError(it.message ?: "Failed to generate hostel code.") }
+        }
+    }
 
     val totalStudentsCount: StateFlow<Int> = students.map { it.size }
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
@@ -359,10 +380,56 @@ class HostelViewModel(
     val hostel: StateFlow<Hostel?> = hostelRepo.hostel
     val rooms: StateFlow<List<Room>> = hostelRepo.rooms
     val contacts: StateFlow<List<HostelContact>> = hostelRepo.contacts
+    val hostelCodeActive: StateFlow<Boolean?> =
+        (hostelRepo as? LocalFirstHostelRepository)?.hostelCodeActive
+            ?: MutableStateFlow<Boolean?>(null).asStateFlow()
 
     fun loadHostelForWarden(context: Context, hostelId: String) {
         viewModelScope.launch {
             hostelRepo.loadHostelForWarden(context, hostelId)
+        }
+    }
+
+    fun refreshHostelCodeStatus() {
+        viewModelScope.launch {
+            (hostelRepo as? LocalFirstHostelRepository)?.refreshHostelCodeStatus()
+        }
+    }
+
+    fun generateHostelCode(
+        onSuccess: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val res = (hostelRepo as? LocalFirstHostelRepository)?.generateOrBackfillHostelCode()
+                ?: Result.failure(Exception("Hostel code generation unavailable."))
+            res.onSuccess { onSuccess(it) }
+                .onFailure { onError(it.message ?: "Failed to generate hostel code.") }
+        }
+    }
+
+    fun setHostelCodeActive(
+        isActive: Boolean,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val res = (hostelRepo as? LocalFirstHostelRepository)?.setHostelCodeActive(isActive)
+                ?: Result.failure(Exception("Hostel code toggle unavailable."))
+            res.onSuccess { onSuccess() }
+                .onFailure { onError(it.message ?: "Failed to update hostel code status.") }
+        }
+    }
+
+    fun regenerateHostelCode(
+        onSuccess: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val res = (hostelRepo as? LocalFirstHostelRepository)?.regenerateHostelCode()
+                ?: Result.failure(Exception("Hostel code regeneration unavailable."))
+            res.onSuccess { onSuccess(it) }
+                .onFailure { onError(it.message ?: "Failed to regenerate hostel code.") }
         }
     }
 

@@ -67,8 +67,8 @@
     <string name="create_hostel_subtitle">छात्रों, कमरों, सूचनाओं और उपस्थिति का प्रबंधन शुरू करने के लिए अपना छात्रावास बनाएं।</string>
     <string name="create_hostel_now">अब छात्रावास बनाएं</string>
     <string name="get_started">प्रारंभ करें</string>
-    <string name="get_started_title">आपका छात्रावास तैयार है! अपने छात्रों को जोड़ें।</string>
-    <string name="get_started_desc">एक्टिवेशन कोड उत्पन्न करने और उपस्थिति लेने के लिए छात्र विवरण (नाम, रोल नंबर, कमरा, मंजिल) वाली एक्सेल स्प्रेडशीट अपलोड करें।</string>
+    <string name="get_started_title">छात्रों के जुड़ने की प्रतीक्षा है</string>
+    <string name="get_started_desc">ऊपर दिया गया अपना हॉस्टल कोड छात्रों के साथ साझा करें। जुड़ते ही वे यहाँ अपने आप दिखाई देंगे।</string>
     <string name="import_students_excel">छात्र आयात करें (एक्सेल)</string>
     <string name="add_single_student_manually">+ एक छात्र मैनुअल जोड़ें</string>
     <string name="student_roster">छात्र सूची</string>
@@ -102,8 +102,8 @@
     <string name="pending">लंबित</string>
     <string name="recommended_excel">संपूर्ण एक्सेल सूची के लिए अनुशंसित</string>
     <string name="add_one_manually">एक छात्र मैनुअल रूप से जोड़ें</string>
-    <string name="no_students_enrolled_yet">अभी तक कोई छात्र नामांकित नहीं है</string>
-    <string name="no_students_enrolled_desc">खाता सक्रियण कोड उत्पन्न करने और उपस्थिति दर्ज करने के लिए एक्सेल से अपनी छात्र सूची आयात करें।</string>
+    <string name="no_students_enrolled_yet">अभी तक कोई छात्र नहीं जुड़ा है</string>
+    <string name="no_students_enrolled_desc">अभी तक कोई छात्र नहीं जुड़ा है। अपना हॉस्टल कोड छात्रों के साथ साझा करें ताकि वे स्टूडेंट ऐप से अपने आप जुड़ सकें।</string>
     <string name="no_matching_students">कोई मेल खाता छात्र नहीं मिला</string>
     <string name="try_adjusting_search">अपनी खोज या फ़िल्टर बदलने का प्रयास करें।</string>
     <string name="call_student">छात्र को कॉल करें</string>
@@ -204,7 +204,7 @@
     <string name="hostel_services">छात्रावास सेवाएं</string>
     <string name="account_and_system">खाता और प्रणाली</string>
     <string name="student_management">छात्र प्रबंधन</string>
-    <string name="student_management_sub">छात्र सूची और एक्टिवेशन कोड आयात करें</string>
+    <string name="student_management_sub">नामांकित छात्र और हॉस्टल कोड देखें</string>
     <string name="room_management">कमरा प्रबंधन</string>
     <string name="room_management_sub">कमरे, मंजिल आवंटन और क्षमता</string>
     <string name="hostel_overview">छात्रावास अवलोकन</string>

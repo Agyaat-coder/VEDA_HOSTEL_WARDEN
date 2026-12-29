@@ -16,9 +16,6 @@ import com.devesh.vedahostelwarden.ui.screens.auth.SplashScreen
 import com.devesh.vedahostelwarden.ui.screens.hostel.*
 import com.devesh.vedahostelwarden.ui.screens.more.*
 import com.devesh.vedahostelwarden.ui.screens.notices.CreateNoticeScreen
-import com.devesh.vedahostelwarden.ui.screens.students.ActivationCodeScreen
-import com.devesh.vedahostelwarden.ui.screens.students.AddStudentScreen
-import com.devesh.vedahostelwarden.ui.screens.students.ImportStudentsScreen
 import com.devesh.vedahostelwarden.ui.screens.students.StudentDetailsScreen
 import com.devesh.vedahostelwarden.viewmodel.*
 
@@ -27,7 +24,6 @@ fun AppNavHost(
     authViewModel: AuthViewModel = viewModel(),
     dashboardViewModel: DashboardViewModel = viewModel(),
     studentViewModel: StudentViewModel = viewModel(),
-    importStudentViewModel: ImportStudentViewModel = viewModel(),
     attendanceViewModel: AttendanceViewModel = viewModel(),
     hostelViewModel: HostelViewModel = viewModel(),
     noticeViewModel: NoticeViewModel = viewModel(),
@@ -95,12 +91,6 @@ fun AppNavHost(
                 },
                 onNavigateToEditHostel = {
                     rootNavController.navigate(ScreenRoute.EditHostel.route)
-                },
-                onNavigateToAddStudent = {
-                    rootNavController.navigate(ScreenRoute.AddStudent.route)
-                },
-                onNavigateToImportStudents = {
-                    rootNavController.navigate(ScreenRoute.ImportStudents.route)
                 },
                 onNavigateToStudentDetails = { studentId ->
                     rootNavController.navigate(ScreenRoute.StudentDetails.createRoute(studentId))
@@ -199,38 +189,6 @@ fun AppNavHost(
                 studentId = studentId,
                 studentViewModel = studentViewModel,
                 onNavigateBack = { rootNavController.popBackStack() }
-            )
-        }
-
-        composable(ScreenRoute.AddStudent.route) {
-            AddStudentScreen(
-                studentViewModel = studentViewModel,
-                onNavigateBack = { rootNavController.popBackStack() },
-                onStudentCreated = { createdId ->
-                    rootNavController.navigate(ScreenRoute.ActivationCode.createRoute(createdId)) {
-                        popUpTo(ScreenRoute.AddStudent.route) { inclusive = true }
-                    }
-                }
-            )
-        }
-
-        composable(ScreenRoute.ImportStudents.route) {
-            ImportStudentsScreen(
-                importViewModel = importStudentViewModel,
-                onNavigateBack = { rootNavController.popBackStack() },
-                onImportDone = { rootNavController.popBackStack() }
-            )
-        }
-
-        composable(
-            route = ScreenRoute.ActivationCode.route,
-            arguments = listOf(navArgument("studentId") { type = NavType.StringType })
-        ) { backStackEntry ->
-            val studentId = backStackEntry.arguments?.getString("studentId") ?: ""
-            ActivationCodeScreen(
-                studentId = studentId,
-                studentViewModel = studentViewModel,
-                onDoneClick = { rootNavController.popBackStack() }
             )
         }
 

@@ -12,15 +12,19 @@ import com.devesh.vedahostelwarden.data.model.HostelContact
 import com.devesh.vedahostelwarden.data.model.MessMenu
 import com.devesh.vedahostelwarden.data.model.Room
 import com.devesh.vedahostelwarden.data.sync.SyncManager
+import com.devesh.vedahostelwarden.data.util.HostelCodeGenerator
 import com.devesh.vedahostelwarden.data.util.RoomUtils
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
@@ -89,6 +93,9 @@ class LocalFirstHostelRepository(private val context: Context) : HostelRepositor
 
     override val messMenu: StateFlow<List<MessMenu>> = messMenuFlow
 
+    private val _hostelCodeActive = MutableStateFlow<Boolean?>(null)
+    val hostelCodeActive: StateFlow<Boolean?> = _hostelCodeActive.asStateFlow()
+
     private var hostelListener: ListenerRegistration? = null
     private var roomsListener: ListenerRegistration? = null
     private var contactsListener: ListenerRegistration? = null
@@ -133,11 +140,17 @@ class LocalFirstHostelRepository(private val context: Context) : HostelRepositor
                         totalRooms = (snapshot.getLong("totalRooms") ?: 0L).toInt(),
                         totalFloors = (snapshot.getLong("totalFloors") ?: 1L).toInt(),
                         occupancyPercentage = (snapshot.getLong("occupancyPercentage") ?: 0L).toInt(),
+                        hostelCode = snapshot.getString("hostelCode") ?: "",
                         isActive = snapshot.getBoolean("isActive") ?: true,
                         syncState = "SYNCED",
                         lastSyncedAt = System.currentTimeMillis()
                     )
                     db.hostelDao().insertHostel(hostelEntity)
+                    if (hostelEntity.hostelCode.isNotBlank()) {
+                        refreshHostelCodeStatusFor(hostelEntity.hostelCode)
+                    } else {
+                        _hostelCodeActive.value = null
+                    }
                 }
             }
 
@@ -341,6 +354,7 @@ class LocalFirstHostelRepository(private val context: Context) : HostelRepositor
         contactsListener = null
         messListener = null
         _currentHostelId.value = ""
+        _hostelCodeActive.value = null
     }
 
     override fun getRoomById(roomId: String): Room? {
@@ -362,11 +376,6 @@ class LocalFirstHostelRepository(private val context: Context) : HostelRepositor
         val user = auth.currentUser ?: return@withContext Result.failure(Exception("Not authenticated."))
         if (user.isAnonymous) return@withContext Result.failure(Exception("Anonymous users cannot create hostels."))
 
-        val existingWarden = db.wardenDao().getWardenById(user.uid)
-        if (!existingWarden?.hostelId.isNullOrBlank()) {
-            return@withContext Result.failure(Exception("A hostel is already assigned to this account."))
-        }
-
         val trimmedName = name.trim()
         val trimmedAddress = address.trim()
         val trimmedCity = city.trim()
@@ -375,70 +384,385 @@ class LocalFirstHostelRepository(private val context: Context) : HostelRepositor
         if (trimmedName.isBlank()) return@withContext Result.failure(Exception("Hostel name is required."))
         if (floors <= 0 || roomsCount <= 0) return@withContext Result.failure(Exception("Floors and rooms must be greater than 0."))
 
-        val hostelId = "HOSTEL_${UUID.randomUUID().toString().replace("-", "").take(12).uppercase()}"
-        val resolvedWardenName = existingWarden?.name?.takeIf { it.isNotBlank() }
-            ?: user.displayName?.takeIf { it.isNotBlank() }
-            ?: "Warden"
+        try {
+            // Check server authoritatively first so we never create duplicate hostels or regenerate codes
+            val wardenRef = firestore.collection("wardens").document(user.uid)
+            val wardenSnap = wardenRef.get(Source.SERVER).await()
+            val existingOwnedQuery = firestore.collection("hostels")
+                .whereEqualTo("createdBy", user.uid)
+                .limit(1)
+                .get(Source.SERVER)
+                .await()
 
-        val newHostel = Hostel(
-            hostelId = hostelId,
-            name = trimmedName,
-            location = location.trim().ifBlank { trimmedAddress },
-            address = trimmedAddress,
-            city = trimmedCity,
-            state = trimmedState,
-            pinCode = trimmedPin,
-            description = description.trim(),
-            wardenId = user.uid,
-            wardenName = resolvedWardenName,
-            totalFloors = floors,
-            totalRooms = roomsCount,
-            totalStudents = 0,
-            occupancyPercentage = 0,
-            isActive = true
+            if (!existingOwnedQuery.isEmpty) {
+                val doc = existingOwnedQuery.documents[0]
+                val existingHostel = Hostel(
+                    hostelId = doc.id,
+                    name = doc.getString("name") ?: trimmedName,
+                    location = doc.getString("location") ?: "",
+                    address = doc.getString("address") ?: "",
+                    city = doc.getString("city") ?: "",
+                    state = doc.getString("state") ?: "",
+                    pinCode = doc.getString("pinCode") ?: "",
+                    description = doc.getString("description") ?: "",
+                    wardenId = doc.getString("createdBy") ?: user.uid,
+                    wardenName = doc.getString("wardenName") ?: wardenSnap.getString("name") ?: "Warden",
+                    totalFloors = (doc.getLong("totalFloors") ?: 1L).toInt(),
+                    totalRooms = (doc.getLong("totalRooms") ?: 0L).toInt(),
+                    totalStudents = (doc.getLong("totalStudents") ?: 0L).toInt(),
+                    occupancyPercentage = (doc.getLong("occupancyPercentage") ?: 0L).toInt(),
+                    hostelCode = doc.getString("hostelCode") ?: "",
+                    isActive = doc.getBoolean("isActive") ?: true
+                )
+
+                if (wardenSnap.getString("hostelId") != existingHostel.hostelId) {
+                    wardenRef.update(
+                        mapOf(
+                            "hostelId" to existingHostel.hostelId,
+                            "hostelName" to existingHostel.name,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                }
+
+                db.hostelDao().insertHostel(existingHostel.toEntity(syncState = "SYNCED"))
+                _currentHostelId.value = existingHostel.hostelId
+                startCloudListeners(existingHostel.hostelId)
+                FirebaseAuthRepository.onHostelCreated(existingHostel.hostelId, existingHostel.name)
+                try {
+                    UserPreferencesRepository(context).saveUserSession(user.email ?: "", existingHostel.hostelId)
+                } catch (_: Exception) {}
+                if (existingHostel.hostelCode.isNotBlank()) {
+                    refreshHostelCodeStatusFor(existingHostel.hostelCode)
+                }
+                return@withContext Result.success(existingHostel)
+            }
+
+            val existingLocalWarden = db.wardenDao().getWardenById(user.uid)
+            val resolvedWardenName = wardenSnap.getString("name")?.takeIf { it.isNotBlank() }
+                ?: existingLocalWarden?.name?.takeIf { it.isNotBlank() }
+                ?: user.displayName?.takeIf { it.isNotBlank() }
+                ?: "Warden"
+
+            val hostelId = "HOSTEL_${UUID.randomUUID().toString().replace("-", "").take(12).uppercase()}"
+            val hostelCode = findAvailableHostelCode(trimmedName)
+            val hostelRef = firestore.collection("hostels").document(hostelId)
+
+            val hostelData = hashMapOf<String, Any?>(
+                "hostelId" to hostelId,
+                "name" to trimmedName,
+                "location" to location.trim().ifBlank { trimmedAddress },
+                "address" to trimmedAddress,
+                "city" to trimmedCity,
+                "state" to trimmedState,
+                "pinCode" to trimmedPin,
+                "description" to description.trim(),
+                "createdBy" to user.uid,
+                "wardenId" to user.uid,
+                "wardenName" to resolvedWardenName,
+                "hostelCode" to hostelCode,
+                "totalFloors" to floors,
+                "totalRooms" to roomsCount,
+                "totalStudents" to 0,
+                "occupancyPercentage" to 0,
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp(),
+                "isActive" to true
+            )
+
+            // Commit hostel + warden link atomically on server BEFORE updating local Room state
+            // so reopening the app never bounces back to the setup screen.
+            val batch = firestore.batch()
+            batch.set(hostelRef, hostelData)
+            batch.update(
+                wardenRef,
+                mapOf(
+                    "hostelId" to hostelId,
+                    "hostelName" to trimmedName,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
+
+            // Register hostelCodes/{CODE} AFTER hostel creation so isHostelWarden passes
+            val codePublished = try {
+                firestore.collection("hostelCodes").document(hostelCode).set(
+                    hashMapOf<String, Any>(
+                        "code" to hostelCode,
+                        "hostelId" to hostelId,
+                        "hostelName" to trimmedName,
+                        "wardenName" to resolvedWardenName,
+                        "isActive" to true,
+                        "createdBy" to user.uid,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+                true
+            } catch (codeErr: Exception) {
+                android.util.Log.e("LocalFirstHostelRepo", "Failed publishing hostelCodes/$hostelCode: ${codeErr.message}", codeErr)
+                false
+            }
+
+            val newHostel = Hostel(
+                hostelId = hostelId,
+                name = trimmedName,
+                location = location.trim().ifBlank { trimmedAddress },
+                address = trimmedAddress,
+                city = trimmedCity,
+                state = trimmedState,
+                pinCode = trimmedPin,
+                description = description.trim(),
+                wardenId = user.uid,
+                wardenName = resolvedWardenName,
+                totalFloors = floors,
+                totalRooms = roomsCount,
+                totalStudents = 0,
+                occupancyPercentage = 0,
+                hostelCode = hostelCode,
+                isActive = true
+            )
+
+            val roomsPerFloor = (roomsCount / floors).coerceAtLeast(1)
+            val roomList = mutableListOf<RoomEntity>()
+            for (f in 1..floors) {
+                for (r in 1..roomsPerFloor) {
+                    val rNo = "${f}${if (r < 10) "0$r" else "$r"}"
+                    val norm = RoomUtils.normalizeRoomNumber(rNo)
+                    roomList.add(
+                        RoomEntity(
+                            roomId = "ROOM_$norm",
+                            hostelId = hostelId,
+                            roomNumber = RoomUtils.formatRoomNumber(rNo),
+                            normalizedRoomNumber = norm,
+                            floor = "Floor $f",
+                            capacity = 2,
+                            occupied = 0,
+                            syncState = "PENDING_INSERT"
+                        )
+                    )
+                }
+            }
+
+            db.withTransaction {
+                db.hostelDao().insertHostel(newHostel.toEntity(syncState = "SYNCED"))
+                db.roomDao().insertRooms(roomList)
+                if (existingLocalWarden != null) {
+                    db.wardenDao().insertWarden(existingLocalWarden.copy(hostelId = hostelId, hostelName = trimmedName))
+                }
+                for (room in roomList) {
+                    SyncManager.enqueueInTransaction(db, "ROOM", room.roomId, "INSERT", hostelId)
+                }
+            }
+            SyncManager.triggerOneTimeSync(context)
+
+            _currentHostelId.value = hostelId
+            _hostelCodeActive.value = if (codePublished) true else false
+            startCloudListeners(hostelId)
+            FirebaseAuthRepository.onHostelCreated(hostelId, trimmedName)
+            try {
+                UserPreferencesRepository(context).saveUserSession(user.email ?: "", hostelId)
+            } catch (_: Exception) {}
+
+            Result.success(newHostel)
+        } catch (e: Exception) {
+            android.util.Log.e("LocalFirstHostelRepo", "createHostel failed: ${e.message}", e)
+            Result.failure(
+                Exception(
+                    e.message?.takeIf { it.isNotBlank() }
+                        ?: "Failed to create hostel. Check your internet connection and try again."
+                )
+            )
+        }
+    }
+
+    private suspend fun findAvailableHostelCode(hostelName: String, maxAttempts: Int = 5): String {
+        repeat(maxAttempts) {
+            val candidate = HostelCodeGenerator.generate(hostelName)
+            val snap = firestore.collection("hostelCodes").document(candidate).get().await()
+            if (!snap.exists()) return candidate
+        }
+        throw IllegalStateException("Could not generate a unique hostel code. Please try again.")
+    }
+
+    private suspend fun refreshHostelCodeStatusFor(code: String) {
+        val normalized = HostelCodeGenerator.normalize(code)
+        if (normalized.isBlank()) {
+            _hostelCodeActive.value = null
+            return
+        }
+        try {
+            val snap = firestore.collection("hostelCodes").document(normalized).get().await()
+            _hostelCodeActive.value = if (snap.exists()) {
+                snap.getBoolean("isActive") ?: false
+            } else {
+                false
+            }
+        } catch (_: Exception) {
+            // Leave current cached status unchanged when offline
+        }
+    }
+
+    suspend fun refreshHostelCodeStatus() = withContext(Dispatchers.IO) {
+        val code = hostel.value?.hostelCode.orEmpty()
+        refreshHostelCodeStatusFor(code)
+    }
+
+    suspend fun generateOrBackfillHostelCode(): Result<String> = withContext(Dispatchers.IO) {
+        val user = auth.currentUser ?: return@withContext Result.failure(Exception("Not authenticated. Please sign in again."))
+        if (user.isAnonymous) return@withContext Result.failure(Exception("Anonymous users cannot manage hostel codes."))
+
+        val current = hostel.value ?: return@withContext Result.failure(Exception("No active hostel found."))
+        val existingCode = HostelCodeGenerator.normalize(current.hostelCode)
+
+        return@withContext try {
+            if (existingCode.isNotBlank() && HostelCodeGenerator.isValid(existingCode)) {
+                val existingRef = firestore.collection("hostelCodes").document(existingCode)
+                val existingSnap = existingRef.get().await()
+                if (!existingSnap.exists()) {
+                    existingRef.set(
+                        hashMapOf<String, Any>(
+                            "code" to existingCode,
+                            "hostelId" to current.hostelId,
+                            "hostelName" to current.name,
+                            "wardenName" to current.wardenName,
+                            "isActive" to true,
+                            "createdBy" to user.uid,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                    _hostelCodeActive.value = true
+                } else if (existingSnap.getString("hostelId") == current.hostelId) {
+                    _hostelCodeActive.value = existingSnap.getBoolean("isActive") ?: true
+                } else {
+                    // Existing code collides with a different hostel; generate a fresh unique one
+                    return@withContext writeNewHostelCode(user.uid, current)
+                }
+                return@withContext Result.success(existingCode)
+            }
+
+            writeNewHostelCode(user.uid, current)
+        } catch (e: Exception) {
+            Result.failure(Exception(e.message ?: "Failed to generate hostel code. Check your internet connection."))
+        }
+    }
+
+    private suspend fun writeNewHostelCode(ownerUid: String, current: Hostel): Result<String> {
+        val newCode = findAvailableHostelCode(current.name)
+        val hostelRef = firestore.collection("hostels").document(current.hostelId)
+        val codeRef = firestore.collection("hostelCodes").document(newCode)
+
+        val codeData = hashMapOf<String, Any>(
+            "code" to newCode,
+            "hostelId" to current.hostelId,
+            "hostelName" to current.name,
+            "wardenName" to current.wardenName,
+            "isActive" to true,
+            "createdBy" to ownerUid,
+            "updatedAt" to FieldValue.serverTimestamp()
         )
 
-        val roomsPerFloor = (roomsCount / floors).coerceAtLeast(1)
-        val roomList = mutableListOf<RoomEntity>()
-        for (f in 1..floors) {
-            for (r in 1..roomsPerFloor) {
-                val rNo = "${f}${if (r < 10) "0$r" else "$r"}"
-                val norm = RoomUtils.normalizeRoomNumber(rNo)
-                roomList.add(
-                    RoomEntity(
-                        roomId = "ROOM_$norm",
-                        hostelId = hostelId,
-                        roomNumber = RoomUtils.formatRoomNumber(rNo),
-                        normalizedRoomNumber = norm,
-                        floor = "Floor $f",
-                        capacity = 2,
-                        occupied = 0,
-                        syncState = "PENDING_INSERT"
+        val batch = firestore.batch()
+        batch.set(codeRef, codeData)
+        batch.update(
+            hostelRef,
+            mapOf(
+                "hostelCode" to newCode,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        )
+        batch.commit().await()
+
+        val updatedLocal = current.copy(hostelCode = newCode)
+        db.hostelDao().updateHostel(updatedLocal.toEntity(syncState = "SYNCED"))
+        _hostelCodeActive.value = true
+        return Result.success(newCode)
+    }
+
+    suspend fun setHostelCodeActive(isActive: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
+        val user = auth.currentUser ?: return@withContext Result.failure(Exception("Not authenticated. Please sign in again."))
+        if (user.isAnonymous) return@withContext Result.failure(Exception("Anonymous users cannot manage hostel codes."))
+
+        val current = hostel.value ?: return@withContext Result.failure(Exception("No active hostel found."))
+        val code = HostelCodeGenerator.normalize(current.hostelCode)
+        if (code.isBlank() || !HostelCodeGenerator.isValid(code)) {
+            return@withContext Result.failure(Exception("Generate a hostel code first."))
+        }
+
+        return@withContext try {
+            firestore.collection("hostelCodes").document(code).set(
+                hashMapOf<String, Any>(
+                    "code" to code,
+                    "hostelId" to current.hostelId,
+                    "hostelName" to current.name,
+                    "wardenName" to current.wardenName,
+                    "isActive" to isActive,
+                    "createdBy" to user.uid,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            _hostelCodeActive.value = isActive
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(Exception(e.message ?: "Failed to update hostel code status. Check your internet connection."))
+        }
+    }
+
+    suspend fun regenerateHostelCode(): Result<String> = withContext(Dispatchers.IO) {
+        val user = auth.currentUser ?: return@withContext Result.failure(Exception("Not authenticated. Please sign in again."))
+        if (user.isAnonymous) return@withContext Result.failure(Exception("Anonymous users cannot manage hostel codes."))
+
+        val current = hostel.value ?: return@withContext Result.failure(Exception("No active hostel found."))
+        val oldCode = HostelCodeGenerator.normalize(current.hostelCode)
+
+        return@withContext try {
+            val newCode = findAvailableHostelCode(current.name)
+            val hostelRef = firestore.collection("hostels").document(current.hostelId)
+            val newCodeRef = firestore.collection("hostelCodes").document(newCode)
+
+            val batch = firestore.batch()
+            if (oldCode.isNotBlank() && oldCode != newCode && HostelCodeGenerator.isValid(oldCode)) {
+                val oldCodeRef = firestore.collection("hostelCodes").document(oldCode)
+                batch.set(
+                    oldCodeRef,
+                    hashMapOf<String, Any>(
+                        "code" to oldCode,
+                        "hostelId" to current.hostelId,
+                        "hostelName" to current.name,
+                        "wardenName" to current.wardenName,
+                        "isActive" to false,
+                        "createdBy" to user.uid,
+                        "updatedAt" to FieldValue.serverTimestamp()
                     )
                 )
             }
+            batch.set(
+                newCodeRef,
+                hashMapOf<String, Any>(
+                    "code" to newCode,
+                    "hostelId" to current.hostelId,
+                    "hostelName" to current.name,
+                    "wardenName" to current.wardenName,
+                    "isActive" to true,
+                    "createdBy" to user.uid,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.update(
+                hostelRef,
+                mapOf(
+                    "hostelCode" to newCode,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
+
+            val updatedLocal = current.copy(hostelCode = newCode)
+            db.hostelDao().updateHostel(updatedLocal.toEntity(syncState = "SYNCED"))
+            _hostelCodeActive.value = true
+            Result.success(newCode)
+        } catch (e: Exception) {
+            Result.failure(Exception(e.message ?: "Failed to regenerate hostel code. Check your internet connection."))
         }
-
-        db.withTransaction {
-            db.hostelDao().insertHostel(newHostel.toEntity(syncState = "PENDING_INSERT"))
-            db.roomDao().insertRooms(roomList)
-            if (existingWarden != null) {
-                db.wardenDao().insertWarden(existingWarden.copy(hostelId = hostelId, hostelName = trimmedName))
-            }
-            SyncManager.enqueueInTransaction(db, "HOSTEL", hostelId, "INSERT", hostelId)
-            for (room in roomList) {
-                SyncManager.enqueueInTransaction(db, "ROOM", room.roomId, "INSERT", hostelId)
-            }
-        }
-        SyncManager.triggerOneTimeSync(context)
-
-        _currentHostelId.value = hostelId
-        FirebaseAuthRepository.onHostelCreated(hostelId)
-        try {
-            UserPreferencesRepository(context).saveUserSession(user.email ?: "", hostelId)
-        } catch (_: Exception) {}
-
-        Result.success(newHostel)
     }
 
     override suspend fun updateHostel(
