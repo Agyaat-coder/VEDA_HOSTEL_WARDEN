@@ -75,18 +75,27 @@ class LocalFirstStudentRepository(private val context: Context) : StudentReposit
         startCloudListener(hostelId)
     }
 
+    private val _directoryError = MutableStateFlow(false)
+    val directoryError: StateFlow<Boolean> = _directoryError.asStateFlow()
+
+    fun retryDirectory() {
+        if (!_isStudentsLoading.value) startCloudListener(_currentHostelId.value)
+    }
+
     private fun startCloudListener(hostelId: String) {
         if (hostelId.isBlank()) return
         studentsListener?.remove()
+        _directoryError.value = false
         _isStudentsLoading.value = true
 
         studentsListener = firestore.collection("hostels")
             .document(hostelId)
             .collection("students")
             .addSnapshotListener { snapshot, error ->
+                if (_currentHostelId.value != hostelId) return@addSnapshotListener
+                _directoryError.value = error != null || snapshot == null
                 _isStudentsLoading.value = false
                 if (error != null || snapshot == null) return@addSnapshotListener
-                if (_currentHostelId.value != hostelId) return@addSnapshotListener
 
                 scope.launch {
                     val existingLocal = db.studentDao().getStudentsForHostel(hostelId).associateBy { it.studentId }

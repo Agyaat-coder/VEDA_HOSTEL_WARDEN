@@ -1,4 +1,5 @@
 package com.devesh.vedahostelwarden.ui.screens.students
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 
@@ -41,6 +42,7 @@ enum class StudentFilterTab {
 }
 
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 fun StudentListScreen(
     studentViewModel: StudentViewModel,
     hostelViewModel: HostelViewModel,
@@ -50,13 +52,14 @@ fun StudentListScreen(
 ) {
     val context = LocalContext.current
     val students by studentViewModel.students.collectAsState()
+    val directoryError by studentViewModel.directoryError.collectAsState()
     val isStudentsLoading by studentViewModel.isStudentsLoading.collectAsState()
     val hostel by hostelViewModel.hostel.collectAsState()
     val hostelCodeActive by hostelViewModel.hostelCodeActive.collectAsState()
     var isCodeActionRunning by remember { mutableStateOf(false) }
 
-    var selectedTab by remember { mutableStateOf(StudentFilterTab.ALL) }
-    var searchQuery by remember { mutableStateOf("") }
+    var selectedTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(StudentFilterTab.ALL) }
+    var searchQuery by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
 
     val activatedCount = remember(students) { students.count { it.activationStatus == ActivationStatus.ACTIVE } }
     val pendingCount = remember(students) { students.count { it.activationStatus == ActivationStatus.PENDING_ACTIVATION && !it.activated } }
@@ -195,8 +198,14 @@ fun StudentListScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            if (directoryError) {
+                androidx.compose.material3.TextButton(onClick = studentViewModel::retryDirectory) {
+                    Text("Couldn’t refresh students · Retry")
+                }
+            }
+            if (directoryError && students.isEmpty()) return@Column
             if (isStudentsLoading && students.isEmpty()) {
-                VedaLoadingState(message = "Loading student directory...")
+                com.devesh.vedahostelwarden.ui.components.LoadingRows("Loading student directory")
             } else if (students.isEmpty()) {
                 // CLEAR FIRST-RUN EMPTY STATE
                 Box(
@@ -287,16 +296,22 @@ fun StudentListScreen(
                     )
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(bottom = VedaSpacing.bottomListPadding),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                PullToRefreshBox(
+                    isRefreshing = isStudentsLoading,
+                    onRefresh = studentViewModel::retryDirectory,
+                    modifier = Modifier.fillMaxWidth().weight(1f)
                 ) {
-                    items(filteredStudents, key = { it.studentId }) { student ->
-                        StudentCard(
-                            student = student,
-                            onClick = { onNavigateToStudentDetails(student.studentId) }
-                        )
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = VedaSpacing.bottomListPadding),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(filteredStudents, key = { it.studentId }) { student ->
+                            StudentCard(
+                                student = student,
+                                onClick = { onNavigateToStudentDetails(student.studentId) }
+                            )
+                        }
                     }
                 }
             }

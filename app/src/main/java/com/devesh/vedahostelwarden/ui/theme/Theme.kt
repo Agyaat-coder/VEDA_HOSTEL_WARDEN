@@ -1,4 +1,6 @@
 package com.devesh.vedahostelwarden.ui.theme
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -117,7 +119,12 @@ fun VEDAHOSTELWARDENTheme(
     }
 
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = colorScheme.copy(
+                background = animateColorAsState(colorScheme.background, tween(160), label = "background").value,
+                surface = animateColorAsState(colorScheme.surface, tween(160), label = "surface").value,
+                onSurface = animateColorAsState(colorScheme.onSurface, tween(160), label = "onSurface").value,
+                onBackground = animateColorAsState(colorScheme.onBackground, tween(160), label = "onBackground").value,
+            ),
         typography = Typography,
         shapes = VedaShapes.materialShapes,
         content = content

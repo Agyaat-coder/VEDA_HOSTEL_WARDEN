@@ -176,6 +176,8 @@ class StudentViewModel(
 ) : ViewModel() {
 
     val students: StateFlow<List<Student>> = studentRepo.students
+    val directoryError = RepositoryProvider.studentRepository.directoryError
+    fun retryDirectory() = RepositoryProvider.studentRepository.retryDirectory()
     val isStudentsLoading: StateFlow<Boolean> = RepositoryProvider.studentRepository.isStudentsLoading
     val rooms: StateFlow<List<Room>> = hostelRepo.rooms
 

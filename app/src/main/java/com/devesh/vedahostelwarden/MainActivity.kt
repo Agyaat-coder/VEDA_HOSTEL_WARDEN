@@ -32,12 +32,21 @@ import com.devesh.vedahostelwarden.ui.theme.VEDAHOSTELWARDENTheme
 
 class MainActivity : ComponentActivity() {
 
+    private val notification = androidx.compose.runtime.mutableStateOf<android.content.Intent?>(null)
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        notification.value = intent
+    }
+
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ -> }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        notification.value = intent
         enableEdgeToEdge()
         WardenNotificationPreferences.init(applicationContext)
         WardenNotificationManager.createNotificationChannels(applicationContext)
@@ -65,7 +74,7 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
                     ) {
-                        AppNavHost()
+                        AppNavHost(notification = notification.value, onConsumed = { notification.value = null })
                     }
                 }
             }

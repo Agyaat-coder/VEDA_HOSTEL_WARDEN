@@ -1,4 +1,7 @@
 package com.devesh.vedahostelwarden.ui.components
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 
 import androidx.compose.foundation.BorderStroke
@@ -106,7 +109,13 @@ fun AppCard(
             .fillMaxWidth()
             .background(background, shape)
             .border(BorderStroke(1.dp, border), shape)
-            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
+            .let {
+                if (onClick == null) it else {
+                    val presses = remember { MutableInteractionSource() }
+                    it.pressMotion(presses).clickable(interactionSource = presses,
+                        indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
+                }
+            }
             .padding(padding),
         content = content,
     )
@@ -915,7 +924,7 @@ fun BottomNavBar(selected: NavTab, onSelect: (NavTab) -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp)
+                .heightIn(min = 64.dp)
                 .background(MaterialTheme.colorScheme.surface)
                 .padding(horizontal = 4.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -926,7 +935,7 @@ fun BottomNavBar(selected: NavTab, onSelect: (NavTab) -> Unit) {
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clickable { onSelect(tab) },
+                        .selectable(selected = isSelected, role = Role.Tab) { onSelect(tab) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(
@@ -940,7 +949,7 @@ fun BottomNavBar(selected: NavTab, onSelect: (NavTab) -> Unit) {
                     ) {
                         Icon(
                             imageVector = tab.icon,
-                            contentDescription = stringResource(tab.labelResId),
+                            contentDescription = null,
                             tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
@@ -954,8 +963,8 @@ fun BottomNavBar(selected: NavTab, onSelect: (NavTab) -> Unit) {
                             fontSize = 11.sp,
                             letterSpacing = 0.sp
                         ),
-                        maxLines = 1,
-                        softWrap = false,
+                        maxLines = 2,
+                        softWrap = true,
                         textAlign = TextAlign.Center
                     )
                 }

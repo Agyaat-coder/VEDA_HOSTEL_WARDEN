@@ -1,4 +1,7 @@
 package com.devesh.vedahostelwarden.navigation
+import com.devesh.vedahostelwarden.ui.components.OfflineStatus
+import com.devesh.vedahostelwarden.ui.components.rememberTabFeedback
+import androidx.compose.foundation.layout.Column
 
 import android.app.Activity
 import androidx.activity.compose.BackHandler
@@ -52,6 +55,7 @@ fun MainScreen(
     onLoggedOut: () -> Unit
 ) {
     val primaryTabs = remember { bottomNavItems }
+    val tabFeedback = rememberTabFeedback()
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { primaryTabs.size })
     val coroutineScope = rememberCoroutineScope()
 
@@ -114,18 +118,22 @@ fun MainScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            VedaFloatingBottomNavigation(
-                items = bottomNavItems,
-                currentRoute = currentRoute,
-                onItemSelect = { route ->
-                    val pageIndex = primaryTabs.indexOfFirst { it.route == route }
-                    if (pageIndex >= 0 && pageIndex != pagerState.currentPage) {
-                        coroutineScope.launch {
-                            pagerState.animateScrollToPage(pageIndex)
+            Column {
+                OfflineStatus()
+                VedaFloatingBottomNavigation(
+                    items = bottomNavItems,
+                    currentRoute = currentRoute,
+                    onItemSelect = { route ->
+                        val pageIndex = primaryTabs.indexOfFirst { it.route == route }
+                        if (pageIndex >= 0 && pageIndex != pagerState.currentPage) {
+                            coroutineScope.launch {
+                                tabFeedback()
+                                pagerState.animateScrollToPage(pageIndex)
+                            }
                         }
                     }
-                }
-            )
+                )
+            }
         },
         floatingActionButton = {
             if (currentRoute == BottomNavItem.Notices.route) {
@@ -140,7 +148,7 @@ fun MainScreen(
 
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
+            modifier = Modifier.padding(innerPadding),
             key = { primaryTabs[it].route }
         ) { page ->
             when (page) {

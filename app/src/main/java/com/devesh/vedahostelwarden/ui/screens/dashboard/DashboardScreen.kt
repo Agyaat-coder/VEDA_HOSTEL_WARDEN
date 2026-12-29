@@ -127,7 +127,10 @@ fun DashboardScreen(
                         PremiumAction("Manage attendance", action = onNavigateToAttendance)
                     } else {
                         if (!live) Text("Closed", color = Color.White)
-                        Text("${present + absent} of $totalStudentsCount marked", fontSize = 22.sp,
+                        val markedCount by androidx.compose.animation.core.animateIntAsState(
+                            present + absent, label = "Marked students"
+                        )
+                        Text("$markedCount of $totalStudentsCount marked", fontSize = 22.sp,
                             lineHeight = 28.sp, fontWeight = FontWeight.SemiBold)
                         AttendanceSplit(present, absent, pending)
                         if (pending > 0) PremiumAction("Review $pending unmarked") {

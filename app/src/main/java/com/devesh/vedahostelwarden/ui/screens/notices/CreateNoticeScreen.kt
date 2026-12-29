@@ -1,4 +1,5 @@
 package com.devesh.vedahostelwarden.ui.screens.notices
+import com.devesh.vedahostelwarden.ui.components.rememberFormBack
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,13 +29,15 @@ fun CreateNoticeScreen(
     onNavigateBack: () -> Unit,
     onNoticePublished: () -> Unit
 ) {
-    var title by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf("General") }
-    var isPublished by remember { mutableStateOf(true) }
+    var title by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var message by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var selectedCategory by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("General") }
+    var isPublished by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
 
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val leaveForm = rememberFormBack(title.isNotBlank() || message.isNotBlank() || selectedCategory != "General" || !isPublished, isSaving, onNavigateBack)
 
     Scaffold(
         topBar = {
@@ -42,7 +45,7 @@ fun CreateNoticeScreen(
                 title = "Create Notice",
                 subtitle = "Share an update with your hostel",
                 showBackButton = true,
-                onBackClick = onNavigateBack
+                onBackClick = leaveForm
             )
         },
         containerColor = MaterialTheme.colorScheme.background
@@ -203,6 +206,7 @@ fun CreateNoticeScreen(
                         if (trimmedTitle.isBlank() || trimmedMsg.isBlank()) {
                             errorMessage = "Please enter both title and message (*)"
                         } else {
+                            focus.clearFocus()
                             isSaving = true
                             errorMessage = null
                             noticeViewModel.createNotice(

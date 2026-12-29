@@ -82,18 +82,18 @@ fun SplashScreen(
                 contentDescription = "VEDA Logo",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
-                    .size(170.dp)
+                    .size(110.dp)
             )
 
             Spacer(modifier = Modifier.height(VedaSpacing.lg))
 
             // App Name
             Text(
-                text = "VEDA SMART WARDEN",
+                text = "VEDA Smart Warden",
                 style = MaterialTheme.typography.headlineMedium.copy(
                     color = MaterialTheme.colorScheme.onBackground,
                     fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.5.sp
+                    letterSpacing = 0.sp
                 ),
                 textAlign = TextAlign.Center
             )

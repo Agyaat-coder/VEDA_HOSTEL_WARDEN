@@ -42,8 +42,8 @@ fun NoticesScreen(
 ) {
     val notices by noticeViewModel.notices.collectAsState()
 
-    var selectedTab by remember { mutableStateOf(NoticeFilterTab.ALL) }
-    var searchQuery by remember { mutableStateOf("") }
+    var selectedTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(NoticeFilterTab.ALL) }
+    var searchQuery by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var selectedDetailNotice by remember { mutableStateOf<Notice?>(null) }
     var noticeToDelete by remember { mutableStateOf<Notice?>(null) }
     var noticeToTogglePublish by remember { mutableStateOf<Notice?>(null) }

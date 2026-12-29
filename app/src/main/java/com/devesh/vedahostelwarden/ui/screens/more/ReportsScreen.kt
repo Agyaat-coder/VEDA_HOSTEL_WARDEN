@@ -35,6 +35,7 @@ enum class SupportFilterTab {
 
 @Composable
 fun ReportsScreen(
+    requestedFeedback: String? = null,
     supportViewModel: SupportViewModel = androidx.lifecycle.viewmodel.compose.viewModel(),
     onNavigateBack: () -> Unit,
     onNavigateToReportDetails: (String) -> Unit = {}
@@ -42,8 +43,8 @@ fun ReportsScreen(
     val reports by supportViewModel.reports.collectAsState()
     val feedbackList by supportViewModel.feedbackList.collectAsState()
 
-    var selectedTab by remember { mutableStateOf(SupportFilterTab.ALL) }
-    var searchQuery by remember { mutableStateOf("") }
+    var selectedTab by androidx.compose.runtime.saveable.rememberSaveable(requestedFeedback) { mutableStateOf(if (requestedFeedback == null) SupportFilterTab.ALL else SupportFilterTab.FEEDBACK) }
+    var searchQuery by androidx.compose.runtime.saveable.rememberSaveable(requestedFeedback) { mutableStateOf("") }
 
     val filteredReports = remember(reports, searchQuery) {
         reports.filter { rep ->
@@ -55,13 +56,14 @@ fun ReportsScreen(
         }.sortedByDescending { it.createdAtMillis }
     }
 
-    val filteredFeedback = remember(feedbackList, searchQuery) {
+    val filteredFeedback = remember(feedbackList, searchQuery, requestedFeedback) {
         feedbackList.filter { fb ->
             searchQuery.isBlank() ||
                     fb.studentName.contains(searchQuery, ignoreCase = true) ||
                     fb.roomNumber.contains(searchQuery, ignoreCase = true) ||
                     fb.message.contains(searchQuery, ignoreCase = true)
-        }.sortedByDescending { it.createdAtMillis }
+        }.sortedWith(compareByDescending<StudentFeedback> { it.feedbackId == requestedFeedback }
+            .thenByDescending { it.createdAtMillis })
     }
 
     val openCount = remember(reports) { reports.count { it.status == "OPEN" } }
@@ -171,12 +173,14 @@ fun ReportsScreen(
                         }
 
                         items(filteredFeedback, key = { "fb_${it.feedbackId}" }) { fb ->
+                            if (fb.feedbackId == requestedFeedback) Text("From your notification",
+                                color = MaterialTheme.colorScheme.primary)
                             FeedbackItemCard(feedback = fb)
                         }
                     }
                 }
 
-                if (filteredReports.isEmpty() && filteredFeedback.isEmpty()) {
+                if ((selectedTab == SupportFilterTab.FEEDBACK || filteredReports.isEmpty()) && (selectedTab == SupportFilterTab.PROBLEMS || filteredFeedback.isEmpty())) {
                     item {
                         Box(
                             modifier = Modifier

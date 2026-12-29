@@ -1,4 +1,9 @@
 package com.devesh.vedahostelwarden.navigation
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -21,6 +26,8 @@ import com.devesh.vedahostelwarden.viewmodel.*
 
 @Composable
 fun AppNavHost(
+    notification: android.content.Intent? = null,
+    onConsumed: () -> Unit = {},
     authViewModel: AuthViewModel = viewModel(),
     dashboardViewModel: DashboardViewModel = viewModel(),
     studentViewModel: StudentViewModel = viewModel(),
@@ -33,7 +40,30 @@ fun AppNavHost(
     val context = LocalContext.current
     val rootNavController = rememberNavController()
 
+    val current by rootNavController.currentBackStackEntryAsState()
+    val warden by authViewModel.currentWarden.collectAsState()
+    val route = current?.destination?.route
+    LaunchedEffect(notification, route, warden?.hostelId) {
+        val type = notification?.getStringExtra("notification_type") ?: return@LaunchedEffect
+        if (route == null || route == ScreenRoute.Splash.route) return@LaunchedEffect
+        val hostelId = notification.getStringExtra("hostel_id")
+        val id = notification.getStringExtra("entity_id").orEmpty()
+        notification.removeExtra("notification_type")
+        onConsumed()
+        if (route == ScreenRoute.Login.route || hostelId.isNullOrBlank() || hostelId != warden?.hostelId ||
+            id.isBlank() || '/' in id) return@LaunchedEffect
+        val target = when (type) {
+            "NEW_STUDENT_JOINED" -> ScreenRoute.StudentDetails.createRoute(android.net.Uri.encode(id))
+            "SUPPORT_REPORT" -> ScreenRoute.ReportDetails.createRoute(android.net.Uri.encode(id))
+            "STUDENT_FEEDBACK" -> "feedback_item/${android.net.Uri.encode(id)}"
+            else -> return@LaunchedEffect
+        }
+        rootNavController.navigate(target) { launchSingleTop = true }
+    }
+
     NavHost(
+        enterTransition = { fadeIn(tween(180)) },
+        exitTransition = { fadeOut(tween(140)) },
         navController = rootNavController,
         startDestination = ScreenRoute.Splash.route
     ) {
@@ -280,6 +310,14 @@ fun AppNavHost(
             MessMenuScreen(
                 messMenuViewModel = messMenuViewModel,
                 onNavigateBack = { rootNavController.popBackStack() }
+            )
+        }
+
+        composable("feedback_item/{feedbackId}") { entry ->
+            ReportsScreen(
+                requestedFeedback = entry.arguments?.getString("feedbackId"),
+                onNavigateBack = { rootNavController.popBackStack() },
+                onNavigateToReportDetails = { id -> rootNavController.navigate(ScreenRoute.ReportDetails.createRoute(id)) }
             )
         }
 
