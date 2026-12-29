@@ -69,8 +69,8 @@
     <string name="create_hostel_subtitle">Create your hostel to start managing students, rooms, notices, and attendance.</string>
     <string name="create_hostel_now">Create Hostel Now</string>
     <string name="get_started">GET STARTED</string>
-    <string name="get_started_title">Your hostel is ready! Add your students.</string>
-    <string name="get_started_desc">Upload the Excel spreadsheet containing student details (Name, Roll No, Room, Floor) to generate activation codes and take attendance.</string>
+    <string name="get_started_title">Waiting for students to join</string>
+    <string name="get_started_desc">Share your Hostel Code above with students. They will appear here automatically once they join.</string>
     <string name="import_students_excel">Import Students (Excel)</string>
     <string name="add_single_student_manually">+ Add Single Student Manually</string>
     <string name="student_roster">STUDENT ROSTER</string>
@@ -104,8 +104,8 @@
     <string name="pending">Pending</string>
     <string name="recommended_excel">Recommended for full Excel list</string>
     <string name="add_one_manually">Add single student manually</string>
-    <string name="no_students_enrolled_yet">No Students Enrolled Yet</string>
-    <string name="no_students_enrolled_desc">Import your student list from Excel to generate account activation codes and start taking attendance.</string>
+    <string name="no_students_enrolled_yet">No Students Joined Yet</string>
+    <string name="no_students_enrolled_desc">No students have joined yet. Share your Hostel Code with students so they can join automatically from the Student app.</string>
     <string name="no_matching_students">No Matching Students</string>
     <string name="try_adjusting_search">Try adjusting your search query or filter tab.</string>
     <string name="call_student">Call Student</string>
@@ -206,7 +206,7 @@
     <string name="hostel_services">Hostel Services</string>
     <string name="account_and_system">Account &amp; System</string>
     <string name="student_management">Student Management</string>
-    <string name="student_management_sub">Import student list &amp; activation codes</string>
+    <string name="student_management_sub">View enrolled students &amp; hostel code</string>
     <string name="room_management">Room Management</string>
     <string name="room_management_sub">Rooms, floor allocations &amp; capacity</string>
     <string name="hostel_overview">Hostel Overview</string>

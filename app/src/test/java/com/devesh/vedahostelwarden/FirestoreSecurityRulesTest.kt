@@ -166,4 +166,197 @@ class FirestoreSecurityRulesTest {
         assertTrue(isTimeInWindow(parseMinutes("01:15"), "22:00", "02:00")) // 1:15 AM -> inside
         assertFalse(isTimeInWindow(parseMinutes("15:00"), "22:00", "02:00")) // 3:00 PM -> outside
     }
+
+    // ===== Spark-Safe Hostel Code Lookup & Self-Join Rules =====
+
+    data class HostelCodeDoc(
+        val code: String,
+        val hostelId: String,
+        val isActive: Boolean,
+        val createdBy: String
+    )
+
+    data class SelfJoinMappingDoc(
+        val studentUid: String,
+        val studentId: String,
+        val hostelId: String,
+        val hostelCode: String,
+        val isActivated: Boolean,
+        val isActive: Boolean
+    )
+
+    data class SelfJoinStudentDoc(
+        val studentUid: String,
+        val studentId: String,
+        val hostelId: String,
+        val hostelCode: String,
+        val activated: Boolean,
+        val isActivated: Boolean,
+        val isActive: Boolean,
+        val deactivated: Boolean,
+        val activationStatus: String,
+        val joinedVia: String,
+        val fullName: String,
+        val fatherName: String,
+        val branch: String,
+        val roomNumber: String,
+        val phone: String
+    )
+
+    private fun canGetHostelCode(auth: AuthContext?) = isAuthenticated(auth)
+
+    private fun canListHostelCode(
+        auth: AuthContext?,
+        isAnonymous: Boolean,
+        hasStudentMapping: Boolean,
+        doc: HostelCodeDoc
+    ): Boolean {
+        return isAuthenticated(auth) && !isAnonymous && !hasStudentMapping && doc.createdBy == auth?.uid
+    }
+
+    private fun canWriteHostelCode(
+        auth: AuthContext?,
+        docId: String,
+        req: HostelCodeDoc,
+        hostelDoc: HostelDoc?,
+        wardenProfile: WardenProfile?
+    ): Boolean {
+        return isHostelWarden(auth, req.hostelId, hostelDoc, wardenProfile) &&
+            req.createdBy == auth?.uid &&
+            req.code == docId &&
+            req.hostelId.isNotEmpty()
+    }
+
+    private fun canCreateStudentUserSelfJoin(
+        auth: AuthContext?,
+        userUid: String,
+        isWarden: Boolean,
+        hasExistingMapping: Boolean,
+        req: SelfJoinMappingDoc,
+        codeDoc: HostelCodeDoc?,
+        studentDocExistsAfter: Boolean
+    ): Boolean {
+        return isOwner(auth, userUid) &&
+            !isWarden &&
+            !hasExistingMapping &&
+            req.studentUid == userUid &&
+            req.studentId == userUid &&
+            req.isActivated &&
+            req.isActive &&
+            req.hostelId.isNotEmpty() &&
+            req.hostelCode.length >= 4 &&
+            codeDoc != null &&
+            codeDoc.hostelId == req.hostelId &&
+            codeDoc.isActive &&
+            studentDocExistsAfter
+    }
+
+    private fun canCreateStudentSelfJoin(
+        auth: AuthContext?,
+        hostelId: String,
+        studentId: String,
+        isWarden: Boolean,
+        hasExistingMapping: Boolean,
+        req: SelfJoinStudentDoc,
+        codeDoc: HostelCodeDoc?,
+        mappingAfter: StudentMapping?
+    ): Boolean {
+        return isOwner(auth, studentId) &&
+            !isWarden &&
+            !hasExistingMapping &&
+            req.studentUid == auth?.uid &&
+            req.studentId == studentId &&
+            req.hostelId == hostelId &&
+            req.hostelCode.length >= 4 &&
+            codeDoc != null &&
+            codeDoc.hostelId == hostelId &&
+            codeDoc.isActive &&
+            req.activated &&
+            req.isActivated &&
+            req.isActive &&
+            !req.deactivated &&
+            req.activationStatus == "ACTIVATED" &&
+            req.joinedVia == "HOSTEL_CODE" &&
+            req.fullName.length >= 2 &&
+            req.fatherName.length >= 2 &&
+            req.branch.isNotEmpty() &&
+            req.roomNumber.isNotEmpty() &&
+            req.phone.length >= 10 &&
+            mappingAfter != null &&
+            mappingAfter.hostelId == hostelId &&
+            mappingAfter.studentId == studentId
+    }
+
+    @Test
+    fun testHostelCodeAccessRules() {
+        val wardenA = AuthContext("uid_warden_A")
+        val wardenB = AuthContext("uid_warden_B")
+        val student = AuthContext("uid_student_1")
+        val hostelA = HostelDoc("uid_warden_A")
+        val codeDoc = HostelCodeDoc("CHARAK4829", "HOSTEL_A", true, "uid_warden_A")
+
+        // Authenticated get allowed; unauthenticated denied
+        assertTrue(canGetHostelCode(student))
+        assertTrue(canGetHostelCode(wardenA))
+        assertFalse(canGetHostelCode(null))
+
+        // List restricted to owning warden (no student or anonymous enumeration)
+        assertTrue(canListHostelCode(wardenA, isAnonymous = false, hasStudentMapping = false, doc = codeDoc))
+        assertFalse(canListHostelCode(wardenB, isAnonymous = false, hasStudentMapping = false, doc = codeDoc))
+        assertFalse(canListHostelCode(student, isAnonymous = false, hasStudentMapping = true, doc = codeDoc))
+        assertFalse(canListHostelCode(wardenA, isAnonymous = true, hasStudentMapping = false, doc = codeDoc))
+
+        // Write restricted to hostel warden with matching code ID & createdBy
+        assertTrue(canWriteHostelCode(wardenA, "CHARAK4829", codeDoc, hostelA, WardenProfile("HOSTEL_A")))
+        assertFalse(canWriteHostelCode(wardenA, "WRONG9999", codeDoc, hostelA, WardenProfile("HOSTEL_A")))
+        assertFalse(canWriteHostelCode(wardenB, "CHARAK4829", codeDoc, hostelA, WardenProfile("HOSTEL_B")))
+    }
+
+    @Test
+    fun testStudentSelfJoinAtomicBatchRules() {
+        val studentAuth = AuthContext("uid_s1")
+        val activeCode = HostelCodeDoc("CHARAK4829", "HOSTEL_A", true, "uid_warden_A")
+        val disabledCode = HostelCodeDoc("CHARAK4829", "HOSTEL_A", false, "uid_warden_A")
+
+        val validMapping = SelfJoinMappingDoc("uid_s1", "uid_s1", "HOSTEL_A", "CHARAK4829", isActivated = true, isActive = true)
+        val validStudent = SelfJoinStudentDoc(
+            studentUid = "uid_s1",
+            studentId = "uid_s1",
+            hostelId = "HOSTEL_A",
+            hostelCode = "CHARAK4829",
+            activated = true,
+            isActivated = true,
+            isActive = true,
+            deactivated = false,
+            activationStatus = "ACTIVATED",
+            joinedVia = "HOSTEL_CODE",
+            fullName = "Aarav Sharma",
+            fatherName = "Rajesh Sharma",
+            branch = "CSE",
+            roomNumber = "101",
+            phone = "9876543210"
+        )
+        val mappingAfter = StudentMapping("HOSTEL_A", "uid_s1")
+
+        // Valid atomic batch -> Allowed
+        assertTrue(canCreateStudentUserSelfJoin(studentAuth, "uid_s1", false, false, validMapping, activeCode, true))
+        assertTrue(canCreateStudentSelfJoin(studentAuth, "HOSTEL_A", "uid_s1", false, false, validStudent, activeCode, mappingAfter))
+
+        // Disabled hostel code -> Denied
+        assertFalse(canCreateStudentUserSelfJoin(studentAuth, "uid_s1", false, false, validMapping, disabledCode, true))
+        assertFalse(canCreateStudentSelfJoin(studentAuth, "HOSTEL_A", "uid_s1", false, false, validStudent, disabledCode, mappingAfter))
+
+        // Missing atomic counterpart -> Denied
+        assertFalse(canCreateStudentUserSelfJoin(studentAuth, "uid_s1", false, false, validMapping, activeCode, false))
+        assertFalse(canCreateStudentSelfJoin(studentAuth, "HOSTEL_A", "uid_s1", false, false, validStudent, activeCode, null))
+
+        // Warden UID or existing mapping -> Denied
+        assertFalse(canCreateStudentUserSelfJoin(studentAuth, "uid_s1", true, false, validMapping, activeCode, true))
+        assertFalse(canCreateStudentSelfJoin(studentAuth, "HOSTEL_A", "uid_s1", false, true, validStudent, activeCode, mappingAfter))
+
+        // Invalid fields (missing fatherName / short phone / wrong joinedVia) -> Denied
+        assertFalse(canCreateStudentSelfJoin(studentAuth, "HOSTEL_A", "uid_s1", false, false, validStudent.copy(fatherName = "R"), activeCode, mappingAfter))
+        assertFalse(canCreateStudentSelfJoin(studentAuth, "HOSTEL_A", "uid_s1", false, false, validStudent.copy(phone = "12345"), activeCode, mappingAfter))
+        assertFalse(canCreateStudentSelfJoin(studentAuth, "HOSTEL_A", "uid_s1", false, false, validStudent.copy(joinedVia = "LEGACY"), activeCode, mappingAfter))
+    }
 }

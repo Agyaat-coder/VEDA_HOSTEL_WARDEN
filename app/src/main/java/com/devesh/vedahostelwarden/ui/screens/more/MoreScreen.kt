@@ -28,7 +28,6 @@ fun MoreScreen(
     studentViewModel: StudentViewModel,
     authViewModel: AuthViewModel,
     onNavigateToStudents: () -> Unit,
-    onNavigateToImportStudents: () -> Unit,
     onNavigateToHostel: () -> Unit,
     onNavigateToRooms: () -> Unit,
     onNavigateToContacts: () -> Unit,
@@ -41,9 +40,6 @@ fun MoreScreen(
     onNavigateToAbout: () -> Unit,
     onLoggedOut: () -> Unit
 ) {
-    val students by studentViewModel.students.collectAsState()
-    val totalStudentsCount = students.size
-
     Scaffold(
         topBar = {
             VedaTopBar(
@@ -79,13 +75,7 @@ fun MoreScreen(
                         MoreNavigationRow(
                             title = "Students",
                             icon = Icons.Filled.People,
-                            onClick = {
-                                if (totalStudentsCount == 0) {
-                                    onNavigateToImportStudents()
-                                } else {
-                                    onNavigateToStudents()
-                                }
-                            }
+                            onClick = onNavigateToStudents
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                         MoreNavigationRow(

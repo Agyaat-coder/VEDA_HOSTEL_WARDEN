@@ -127,11 +127,6 @@ object FirebaseAuthRepository : AuthRepository {
     }
 
     private fun stopAllHostelListeners() {
-        FirebaseStudentRepository.stopStudentsListener()
-        FirebaseNoticeRepository.stopNoticesListener()
-        FirebaseAttendanceRepository.stopAttendanceListeners()
-        FirebaseHostelRepository.stopHostelListener()
-        FirebaseSupportRepository.stopSupportListeners()
         try {
             RepositoryProvider.studentRepository.stopCloudListener()
             RepositoryProvider.attendanceRepository.stopCloudListeners()
@@ -798,6 +793,8 @@ object FirebaseAuthRepository : AuthRepository {
 
         try {
             UserPreferencesRepository(context).clearUserSession()
+            WardenNotificationPreferences.clearSeenState(context)
+            com.devesh.vedahostelwarden.data.util.WardenNotificationManager.cancelAllNotifications(context)
         } catch (_: Exception) {}
     }
 

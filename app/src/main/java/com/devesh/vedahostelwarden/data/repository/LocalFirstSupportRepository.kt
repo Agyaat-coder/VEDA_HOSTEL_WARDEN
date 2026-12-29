@@ -119,6 +119,29 @@ class LocalFirstSupportRepository(private val context: Context) {
                     if (reportEntities.isNotEmpty()) {
                         db.supportReportDao().insertReports(reportEntities)
                     }
+
+                    val newIds = WardenNotificationPreferences.consumeNewIds(
+                        context = context,
+                        channel = "support_reports",
+                        hostelId = hostelId,
+                        currentIds = reportEntities.map { it.reportId }
+                    )
+                    if (newIds.isNotEmpty()) {
+                        val byId = reportEntities.associateBy { it.reportId }
+                        for (newId in newIds.take(3)) {
+                            val report = byId[newId] ?: continue
+                            val roomPart = if (report.roomNumber.isNotBlank()) " (Room ${report.roomNumber})" else ""
+                            com.devesh.vedahostelwarden.data.util.WardenNotificationManager.postNotification(
+                                context = context,
+                                type = WardenNotificationType.SUPPORT_REPORT,
+                                title = "New support report • ${report.category}",
+                                message = "${report.studentName}$roomPart: ${report.description.ifBlank { "Tap to view details." }}",
+                                notificationId = report.reportId.hashCode(),
+                                entityId = report.reportId,
+                                hostelId = hostelId
+                            )
+                        }
+                    }
                 }
             }
 
@@ -164,6 +187,28 @@ class LocalFirstSupportRepository(private val context: Context) {
 
                     if (feedbackEntities.isNotEmpty()) {
                         db.studentFeedbackDao().insertFeedbackList(feedbackEntities)
+                    }
+
+                    val newIds = WardenNotificationPreferences.consumeNewIds(
+                        context = context,
+                        channel = "feedback",
+                        hostelId = hostelId,
+                        currentIds = feedbackEntities.map { it.feedbackId }
+                    )
+                    if (newIds.isNotEmpty()) {
+                        val byId = feedbackEntities.associateBy { it.feedbackId }
+                        for (newId in newIds.take(3)) {
+                            val fb = byId[newId] ?: continue
+                            com.devesh.vedahostelwarden.data.util.WardenNotificationManager.postNotification(
+                                context = context,
+                                type = WardenNotificationType.STUDENT_FEEDBACK,
+                                title = "New student feedback (${fb.rating}★)",
+                                message = "${fb.studentName}: ${fb.message.ifBlank { "Tap to view feedback." }}",
+                                notificationId = fb.feedbackId.hashCode(),
+                                entityId = fb.feedbackId,
+                                hostelId = hostelId
+                            )
+                        }
                     }
                 }
             }

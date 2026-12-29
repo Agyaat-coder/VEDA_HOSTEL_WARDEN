@@ -1,5 +1,6 @@
 package com.devesh.vedahostelwarden.ui.screens.dashboard
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,17 +33,20 @@ import java.util.TimeZone
 fun DashboardScreen(
     dashboardViewModel: DashboardViewModel,
     onNavigateToCreateHostel: () -> Unit,
+    onNavigateToHostelManagement: () -> Unit,
     onNavigateToStudents: () -> Unit,
-    onNavigateToImportStudents: () -> Unit,
-    onNavigateToAddStudent: () -> Unit,
     onNavigateToAttendance: () -> Unit,
     onNavigateToLiveAttendance: (String) -> Unit,
     onNavigateToNotices: () -> Unit,
     onNavigateToMessMenu: () -> Unit,
     onNavigateToContacts: () -> Unit
 ) {
+    val context = LocalContext.current
     val warden by dashboardViewModel.warden.collectAsState()
     val hostel by dashboardViewModel.hostel.collectAsState()
+    val hostelCodeActive by dashboardViewModel.hostelCodeActive.collectAsState()
+    var isCodeActionRunning by remember { mutableStateOf(false) }
+
     val totalStudentsCount by dashboardViewModel.totalStudentsCount.collectAsState()
     val activatedCount by dashboardViewModel.activatedStudentsCount.collectAsState()
     val pendingCount by dashboardViewModel.pendingStudentsCount.collectAsState()
@@ -51,6 +56,12 @@ fun DashboardScreen(
     val currentRecords by dashboardViewModel.currentRecords.collectAsState()
     val notices by dashboardViewModel.notices.collectAsState()
     val messMenuList by dashboardViewModel.messMenu.collectAsState()
+
+    LaunchedEffect(hostel?.hostelId, hostel?.hostelCode) {
+        if (hostel != null) {
+            dashboardViewModel.refreshHostelCodeStatus()
+        }
+    }
 
     val tz = remember { TimeZone.getTimeZone("Asia/Kolkata") }
     val headerDateSdf = remember { SimpleDateFormat("EEEE, dd MMMM", Locale.getDefault()).apply { timeZone = tz } }
@@ -190,7 +201,36 @@ fun DashboardScreen(
                 }
             }
 
-            // 2. NO HOSTEL SETUP BANNER
+            // 2. HOSTEL JOIN CODE CARD (Right after greeting when hostel exists)
+            if (hostel != null) {
+                item {
+                    val h = hostel!!
+                    HostelJoinCodeCard(
+                        hostel = h,
+                        isCodeActive = hostelCodeActive,
+                        isBusy = isCodeActionRunning,
+                        onGenerateCode = {
+                            isCodeActionRunning = true
+                            dashboardViewModel.generateHostelCode(
+                                onSuccess = { code ->
+                                    isCodeActionRunning = false
+                                    Toast.makeText(context, "Hostel Code generated: $code", Toast.LENGTH_SHORT).show()
+                                },
+                                onError = { err ->
+                                    isCodeActionRunning = false
+                                    Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+                                }
+                            )
+                        },
+                        onCopyCode = { copyHostelCode(context, h.hostelCode) },
+                        onShareCode = { shareHostelCode(context, h.name, h.hostelCode) },
+                        showManagementControls = false,
+                        onManageClick = onNavigateToHostelManagement
+                    )
+                }
+            }
+
+            // 3. NO HOSTEL SETUP BANNER
             if (hostel == null) {
                 item {
                     VedaCard(
@@ -221,60 +261,35 @@ fun DashboardScreen(
                 }
             }
 
-            // 3. FIRST-USE WARDEN SETUP CARD vs TRANSFORMED COMPACT STATE
+            // 4. FIRST-USE HOSTEL CODE NOTE vs TRANSFORMED COMPACT ROSTER
             if (hostel != null && totalStudentsCount == 0) {
-                // FIRST-TIME SETUP: PROMINENT IMPORT CARD
                 item {
                     VedaCard(
                         backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
-                        borderColor = MaterialTheme.colorScheme.primary
+                        borderColor = MaterialTheme.colorScheme.outline
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Filled.Flag,
+                                imageVector = Icons.Filled.PeopleOutline,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = androidx.compose.ui.res.stringResource(com.devesh.vedahostelwarden.R.string.get_started),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = MaterialTheme.colorScheme.primary,
+                                text = androidx.compose.ui.res.stringResource(com.devesh.vedahostelwarden.R.string.get_started_title),
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     fontWeight = FontWeight.Bold
                                 )
                             )
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Text(
-                            text = androidx.compose.ui.res.stringResource(com.devesh.vedahostelwarden.R.string.get_started_title),
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = androidx.compose.ui.res.stringResource(com.devesh.vedahostelwarden.R.string.get_started_desc),
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        VedaButton(
-                            text = androidx.compose.ui.res.stringResource(com.devesh.vedahostelwarden.R.string.import_students_excel),
-                            icon = Icons.Filled.FileUpload,
-                            onClick = onNavigateToImportStudents
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        VedaOutlinedButton(
-                            text = androidx.compose.ui.res.stringResource(com.devesh.vedahostelwarden.R.string.add_single_student_manually),
-                            icon = Icons.Filled.PersonAdd,
-                            onClick = onNavigateToAddStudent
                         )
                     }
                 }
@@ -308,8 +323,13 @@ fun DashboardScreen(
                                     )
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
+                                val rosterBreakdown = if (pendingCount > 0) {
+                                    "$activatedCount Active • $pendingCount ${androidx.compose.ui.res.stringResource(com.devesh.vedahostelwarden.R.string.pending)}"
+                                } else {
+                                    "$activatedCount Active"
+                                }
                                 Text(
-                                    text = "$activatedCount ${androidx.compose.ui.res.stringResource(com.devesh.vedahostelwarden.R.string.activated)} • $pendingCount ${androidx.compose.ui.res.stringResource(com.devesh.vedahostelwarden.R.string.pending)}",
+                                    text = rosterBreakdown,
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -549,10 +569,10 @@ fun DashboardScreen(
                     ) {
                         QuickActionTile(
                             modifier = Modifier.weight(1f),
-                            title = "Import Excel",
-                            subtitle = "Batch Add Students",
-                            icon = Icons.Filled.FileUpload,
-                            onClick = onNavigateToImportStudents
+                            title = "Hostel Code",
+                            subtitle = "Share & Manage",
+                            icon = Icons.Filled.Key,
+                            onClick = onNavigateToHostelManagement
                         )
                         QuickActionTile(
                             modifier = Modifier.weight(1f),

@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,8 +18,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import com.devesh.vedahostelwarden.data.repository.ThemeMode
 import com.devesh.vedahostelwarden.data.repository.UserPreferencesRepository
+import com.devesh.vedahostelwarden.data.repository.WardenNotificationPreferences
 import com.devesh.vedahostelwarden.ui.components.*
 import com.devesh.vedahostelwarden.ui.theme.*
 import com.devesh.vedahostelwarden.viewmodel.AuthViewModel
@@ -197,6 +205,64 @@ fun SettingsScreen(
                 )
             }
 
+            // Notifications Section
+            val newStudentAlerts by WardenNotificationPreferences.newStudentJoinedEnabled.collectAsState()
+            val supportReportAlerts by WardenNotificationPreferences.supportReportsEnabled.collectAsState()
+            val feedbackAlerts by WardenNotificationPreferences.studentFeedbackEnabled.collectAsState()
+            var hasNotifPermission by remember {
+                mutableStateOf(
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) == PackageManager.PERMISSION_GRANTED
+                )
+            }
+            val permissionLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                hasNotifPermission = granted
+            }
+
+            VedaSectionHeader(title = "Notifications")
+
+            VedaCard(backgroundColor = MaterialTheme.colorScheme.raisedSurface) {
+                if (!hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    SettingsOptionItem(
+                        title = "Enable Notifications",
+                        subtitle = "Allow alerts for new students, reports, and feedback",
+                        icon = Icons.Filled.NotificationsActive,
+                        onClick = {
+                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                }
+                NotificationToggleItem(
+                    title = "New Student Joins",
+                    subtitle = "Alert when a student joins with the hostel code",
+                    icon = Icons.Filled.PersonAdd,
+                    checked = newStudentAlerts,
+                    onCheckedChange = { WardenNotificationPreferences.setNewStudentJoined(context, it) }
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                NotificationToggleItem(
+                    title = "Support Reports",
+                    subtitle = "Alert when a student submits a complaint or issue",
+                    icon = Icons.Filled.ReportProblem,
+                    checked = supportReportAlerts,
+                    onCheckedChange = { WardenNotificationPreferences.setSupportReports(context, it) }
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                NotificationToggleItem(
+                    title = "Student Feedback",
+                    subtitle = "Alert when a student posts hostel or mess feedback",
+                    icon = Icons.Filled.RateReview,
+                    checked = feedbackAlerts,
+                    onCheckedChange = { WardenNotificationPreferences.setStudentFeedback(context, it) }
+                )
+            }
+
             // Hostel Settings
             VedaSectionHeader(title = "Hostel & Attendance")
 
@@ -232,7 +298,7 @@ fun SettingsScreen(
 
             VedaButton(
                 text = "Sign Out",
-                icon = Icons.Filled.Logout,
+                icon = Icons.AutoMirrored.Filled.Logout,
                 containerColor = MaterialTheme.colorScheme.error,
                 contentColor = MaterialTheme.colorScheme.onError,
                 onClick = { showSignOutDialog = true }
@@ -440,6 +506,64 @@ fun SettingsOptionItem(
             imageVector = Icons.Filled.ChevronRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun NotificationToggleItem(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = VedaSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.width(VedaSpacing.md))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            )
+        }
+
+        Spacer(modifier = Modifier.width(VedaSpacing.sm))
+
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange
         )
     }
 }

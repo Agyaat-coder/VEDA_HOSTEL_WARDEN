@@ -5,6 +5,8 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.devesh.vedahostelwarden.data.local.dao.*
 import com.devesh.vedahostelwarden.data.local.entity.*
 
@@ -25,7 +27,7 @@ import com.devesh.vedahostelwarden.data.local.entity.*
         StudentFeedbackEntity::class,
         SyncQueueEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -50,6 +52,15 @@ abstract class VedaDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: VedaDatabase? = null
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE hostels ADD COLUMN hostelCode TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE students ADD COLUMN fatherName TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE students ADD COLUMN hostelCode TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE students ADD COLUMN joinedVia TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getDatabase(context: Context): VedaDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -57,6 +68,7 @@ abstract class VedaDatabase : RoomDatabase() {
                     VedaDatabase::class.java,
                     "veda_warden_db"
                 )
+                    .addMigrations(MIGRATION_2_3)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                 INSTANCE = instance

@@ -70,7 +70,10 @@ data class Student(
     val activationCode: String = "",
     val createdAt: Any? = null,
     val activated: Boolean = false,
-    val studentUid: String? = null
+    val studentUid: String? = null,
+    val fatherName: String = "",
+    val joinedVia: String = "",
+    val hostelCode: String = ""
 ) {
     val name: String
         get() = fullName
@@ -105,7 +108,8 @@ data class Hostel(
     val occupancyPercentage: Int = 0,
     val createdAt: String = "",
     val updatedAt: String = "",
-    val isActive: Boolean = true
+    val isActive: Boolean = true,
+    val hostelCode: String = ""
 ) {
     val createdBy: String
         get() = wardenId

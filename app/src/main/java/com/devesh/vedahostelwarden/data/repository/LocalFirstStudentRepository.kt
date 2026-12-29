@@ -9,7 +9,6 @@ import com.devesh.vedahostelwarden.data.model.*
 import com.devesh.vedahostelwarden.data.sync.SyncManager
 import com.devesh.vedahostelwarden.data.util.ActivationKeyGenerator
 import com.devesh.vedahostelwarden.data.util.RoomUtils
-import com.devesh.vedahostelwarden.data.util.StudentImportRow
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -30,7 +29,10 @@ class LocalFirstStudentRepository(private val context: Context) : StudentReposit
             val deactivatedFlag = doc.getBoolean("deactivated") == true
             val rawActivationStatus = doc.getString("activationStatus")?.trim()?.uppercase() ?: ""
             val rawStatus = doc.getString("status")?.trim()?.uppercase() ?: ""
-            val docActivated = doc.getBoolean("activated") == true || doc.getBoolean("isActivated") == true
+            val joinedVia = doc.getString("joinedVia")?.trim()?.uppercase() ?: ""
+            val docActivated = doc.getBoolean("activated") == true ||
+                doc.getBoolean("isActivated") == true ||
+                (joinedVia == "HOSTEL_CODE" && rawActivationStatus == "ACTIVATED")
 
             val isDeactivated = isActiveFlag == false ||
                 deactivatedFlag ||
@@ -113,6 +115,9 @@ class LocalFirstStudentRepository(private val context: Context) : StudentReposit
                         val (resolvedStatus, resolvedActivated) = resolveActivationState(doc)
                         val stUid = doc.getString("studentUid")?.takeIf { it.isNotBlank() }
                         val rawCode = doc.getString("activationCode") ?: ""
+                        val fatherName = doc.getString("fatherName") ?: ""
+                        val joinedVia = doc.getString("joinedVia") ?: ""
+                        val studentHostelCode = doc.getString("hostelCode") ?: ""
 
                         // Never synthesize fake activation codes; clear local code once activated
                         val code = when {
@@ -129,6 +134,7 @@ class LocalFirstStudentRepository(private val context: Context) : StudentReposit
                             StudentEntity(
                                 studentId = id,
                                 fullName = name,
+                                fatherName = fatherName,
                                 rollNumber = roll,
                                 email = em,
                                 phone = ph,
@@ -137,11 +143,13 @@ class LocalFirstStudentRepository(private val context: Context) : StudentReposit
                                 year = yr,
                                 hostelId = hostelId,
                                 hostelName = doc.getString("hostelName") ?: local?.hostelName ?: "",
+                                hostelCode = studentHostelCode,
                                 roomId = roomId,
                                 roomNumber = room,
                                 floor = fl,
                                 activationStatus = resolvedStatus,
                                 activationCode = code,
+                                joinedVia = joinedVia,
                                 studentUid = stUid,
                                 activated = resolvedActivated,
                                 createdAt = local?.createdAt ?: "",
@@ -162,6 +170,44 @@ class LocalFirstStudentRepository(private val context: Context) : StudentReposit
                                     db.studentDao().deleteStudent(local.studentId)
                                 }
                             }
+                        }
+                    }
+
+                    // Trigger local system notifications for newly joined/activated students
+                    val activatedEntities = toUpsert.filter { it.activated }
+                    val newIds = WardenNotificationPreferences.consumeNewIds(
+                        context = context,
+                        channel = "students",
+                        hostelId = hostelId,
+                        currentIds = activatedEntities.map { it.studentId }
+                    )
+                    if (newIds.isNotEmpty()) {
+                        val entityById = activatedEntities.associateBy { it.studentId }
+                        for (newId in newIds.take(3)) {
+                            val st = entityById[newId] ?: continue
+                            val name = st.fullName.ifBlank { "A new student" }
+                            val message = buildString {
+                                append(name)
+                                if (st.roomNumber.isNotBlank()) {
+                                    append(" joined Room ${st.roomNumber}")
+                                } else {
+                                    append(" joined your hostel")
+                                }
+                                if (st.joinedVia.equals("HOSTEL_CODE", ignoreCase = true)) {
+                                    append(" via hostel code.")
+                                } else {
+                                    append(".")
+                                }
+                            }
+                            com.devesh.vedahostelwarden.data.util.WardenNotificationManager.postNotification(
+                                context = context,
+                                type = WardenNotificationType.NEW_STUDENT_JOINED,
+                                title = "New student joined",
+                                message = message,
+                                notificationId = st.studentId.hashCode(),
+                                entityId = st.studentId,
+                                hostelId = hostelId
+                            )
                         }
                     }
                 }
@@ -294,126 +340,17 @@ class LocalFirstStudentRepository(private val context: Context) : StudentReposit
         Result.success(newStudent)
     }
 
-    suspend fun importStudentsFromExcel(
-        context: Context,
-        validRows: List<StudentImportRow>
-    ): Result<List<ActivationKeyInfo>> = withContext(Dispatchers.IO) {
-        val hostelId = _currentHostelId.value
-        if (hostelId.isBlank()) return@withContext Result.failure(Exception("Hostel setup required before importing students."))
-        if (validRows.isEmpty()) return@withContext Result.failure(Exception("No valid student rows to import."))
-
-        val existingStudents = db.studentDao().getStudentsForHostel(hostelId)
-        val existingRolls = existingStudents.map { it.rollNumber.trim().uppercase() }.toSet()
-        val seenInBatch = HashSet<String>()
-
-        for (row in validRows) {
-            val normRoll = row.rollNumber.trim().uppercase()
-            if (normRoll.isBlank()) {
-                return@withContext Result.failure(Exception("Row ${row.excelRowNumber} is missing a Roll Number."))
-            }
-            if (!seenInBatch.add(normRoll)) {
-                return@withContext Result.failure(Exception("Duplicate Roll Number '$normRoll' found in import batch."))
-            }
-            if (existingRolls.contains(normRoll)) {
-                return@withContext Result.failure(Exception("Roll Number '$normRoll' already exists in hostel database."))
-            }
-        }
-
-        val hostelName = db.hostelDao().getHostelById(hostelId)?.name ?: ""
-        val reservedHashes = HashSet<String>()
-        val generatedKeysList = mutableListOf<ActivationKeyInfo>()
-        val studentEntities = mutableListOf<StudentEntity>()
-        val keyEntities = mutableListOf<ActivationKeyEntity>()
-
-        for ((index, row) in validRows.withIndex()) {
-            val studentId = newId("S")
-            val (plaintextKey, keyHash) = try {
-                generateUniqueKeyPair(reservedHashes)
-            } catch (e: Exception) {
-                return@withContext Result.failure(e)
-            }
-            reservedHashes.add(keyHash)
-
-            val normRoll = row.rollNumber.trim().uppercase()
-            val normRoom = RoomUtils.normalizeRoomNumber(row.roomNumber)
-
-            val keyInfo = ActivationKeyInfo(
-                studentId = studentId,
-                studentName = row.name.trim(),
-                rollNumber = normRoll,
-                roomNumber = row.roomNumber.trim(),
-                floor = row.floor.trim(),
-                plaintextKey = plaintextKey,
-                keyHash = keyHash,
-                isUsed = false,
-                excelOrderIndex = index
-            )
-            generatedKeysList.add(keyInfo)
-
-            studentEntities.add(
-                StudentEntity(
-                    studentId = studentId,
-                    fullName = row.name.trim(),
-                    rollNumber = normRoll,
-                    email = row.email.trim(),
-                    phone = row.phone.trim(),
-                    course = row.course,
-                    branch = row.branch,
-                    year = row.year,
-                    hostelId = hostelId,
-                    hostelName = hostelName,
-                    roomId = if (normRoom.isNotBlank()) "ROOM_$normRoom" else "",
-                    roomNumber = row.roomNumber.trim(),
-                    floor = row.floor.trim(),
-                    activationStatus = "PENDING_ACTIVATION",
-                    activationCode = plaintextKey,
-                    activated = false,
-                    syncState = "PENDING_INSERT",
-                    createdAt = ""
-                )
-            )
-
-            keyEntities.add(
-                ActivationKeyEntity(
-                    keyId = "KEY_$studentId",
-                    studentId = studentId,
-                    hostelId = hostelId,
-                    studentName = row.name.trim(),
-                    rollNumber = normRoll,
-                    roomNumber = row.roomNumber.trim(),
-                    floor = row.floor.trim(),
-                    plaintextKey = plaintextKey,
-                    keyHash = keyHash,
-                    isUsed = false,
-                    createdAt = System.currentTimeMillis(),
-                    syncState = "PENDING_INSERT"
-                )
-            )
-        }
-
-        db.withTransaction {
-            db.studentDao().insertStudents(studentEntities)
-            db.activationKeyDao().insertActivationKeys(keyEntities)
-
-            for (st in studentEntities) {
-                SyncManager.enqueueInTransaction(db, "STUDENT", st.studentId, "INSERT", hostelId)
-                SyncManager.enqueueInTransaction(db, "ACTIVATION_KEY", st.studentId, "INSERT", hostelId)
-            }
-        }
-        SyncManager.triggerOneTimeSync(context)
-
-        Result.success(generatedKeysList)
-    }
-
     override suspend fun updateStudent(student: Student): Result<Unit> = withContext(Dispatchers.IO) {
         val existing = db.studentDao().getStudentById(student.studentId)
         val preserved = if (existing != null) {
             student.toEntity(syncState = "PENDING_UPDATE").copy(
-                // Never overwrite server-managed activation fields via ordinary profile update
+                // Never overwrite server-managed activation/join fields via ordinary profile update
                 activated = existing.activated,
                 activationStatus = existing.activationStatus,
                 studentUid = existing.studentUid,
                 activationCode = existing.activationCode,
+                joinedVia = existing.joinedVia,
+                hostelCode = existing.hostelCode,
                 createdAt = existing.createdAt
             )
         } else {

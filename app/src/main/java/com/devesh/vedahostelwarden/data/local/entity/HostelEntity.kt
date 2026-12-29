@@ -1,5 +1,6 @@
 package com.devesh.vedahostelwarden.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -19,6 +20,7 @@ data class HostelEntity(
     val totalRooms: Int = 0,
     val totalFloors: Int = 1,
     val occupancyPercentage: Int = 0,
+    @ColumnInfo(defaultValue = "") val hostelCode: String = "",
     val createdAt: String = "",
     val updatedAt: String = "",
     val isActive: Boolean = true,

@@ -1,5 +1,6 @@
 package com.devesh.vedahostelwarden.ui.screens.hostel
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -7,13 +8,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.devesh.vedahostelwarden.ui.components.*
@@ -30,7 +30,54 @@ fun HostelManagementScreen(
     onNavigateToMessMenu: () -> Unit,
     onNavigateToReports: () -> Unit
 ) {
+    val context = LocalContext.current
     val hostel by hostelViewModel.hostel.collectAsState()
+    val hostelCodeActive by hostelViewModel.hostelCodeActive.collectAsState()
+    var isCodeActionRunning by remember { mutableStateOf(false) }
+    var showRegenerateDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(hostel?.hostelId, hostel?.hostelCode) {
+        if (!hostel?.hostelCode.isNullOrBlank()) {
+            hostelViewModel.refreshHostelCodeStatus()
+        }
+    }
+
+    if (showRegenerateDialog && hostel != null) {
+        AlertDialog(
+            onDismissRequest = { showRegenerateDialog = false },
+            title = { Text("Regenerate Hostel Code?") },
+            text = {
+                Text(
+                    "Your current code (${hostel!!.hostelCode}) will be disabled immediately so new students cannot use it. Already-joined students will stay enrolled."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRegenerateDialog = false
+                        isCodeActionRunning = true
+                        hostelViewModel.regenerateHostelCode(
+                            onSuccess = { newCode ->
+                                isCodeActionRunning = false
+                                Toast.makeText(context, "New Hostel Code: $newCode", Toast.LENGTH_SHORT).show()
+                            },
+                            onError = { err ->
+                                isCodeActionRunning = false
+                                Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+                            }
+                        )
+                    }
+                ) {
+                    Text("Regenerate", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRegenerateDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -127,6 +174,52 @@ fun HostelManagementScreen(
                             }
                         }
                     }
+                }
+            }
+
+            if (hostel != null) {
+                item {
+                    HostelJoinCodeCard(
+                        hostel = hostel!!,
+                        isCodeActive = hostelCodeActive,
+                        isBusy = isCodeActionRunning,
+                        onGenerateCode = {
+                            isCodeActionRunning = true
+                            hostelViewModel.generateHostelCode(
+                                onSuccess = { code ->
+                                    isCodeActionRunning = false
+                                    Toast.makeText(context, "Hostel Code generated: $code", Toast.LENGTH_SHORT).show()
+                                },
+                                onError = { err ->
+                                    isCodeActionRunning = false
+                                    Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+                                }
+                            )
+                        },
+                        onCopyCode = {
+                            copyHostelCode(context, hostel!!.hostelCode)
+                        },
+                        onShareCode = {
+                            shareHostelCode(context, hostel!!.name, hostel!!.hostelCode)
+                        },
+                        showManagementControls = true,
+                        onToggleActive = { enabled ->
+                            isCodeActionRunning = true
+                            hostelViewModel.setHostelCodeActive(
+                                isActive = enabled,
+                                onSuccess = {
+                                    isCodeActionRunning = false
+                                    val msg = if (enabled) "Hostel Code enabled." else "Hostel Code disabled."
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                },
+                                onError = { err ->
+                                    isCodeActionRunning = false
+                                    Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+                                }
+                            )
+                        },
+                        onRegenerateClick = { showRegenerateDialog = true }
+                    )
                 }
             }
 
