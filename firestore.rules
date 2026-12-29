@@ -279,7 +279,17 @@ service cloud.firestore {
         !hasStudentMapping() &&
         resource.data.createdBy == request.auth.uid;
 
-      allow create, update: if isHostelWarden(request.resource.data.hostelId) &&
+      allow create: if isHostelWarden(request.resource.data.hostelId) &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.code == code &&
+        request.resource.data.hostelId is string &&
+        request.resource.data.hostelId.size() > 0 &&
+        request.resource.data.isActive is bool;
+
+      allow update: if isHostelWarden(resource.data.hostelId) &&
+        resource.data.createdBy == request.auth.uid &&
+        request.resource.data.hostelId == resource.data.hostelId &&
+        request.resource.data.createdBy == resource.data.createdBy &&
         request.resource.data.createdBy == request.auth.uid &&
         request.resource.data.code == code &&
         request.resource.data.hostelId is string &&

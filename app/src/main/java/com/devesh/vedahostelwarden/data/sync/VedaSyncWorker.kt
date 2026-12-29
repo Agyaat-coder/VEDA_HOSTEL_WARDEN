@@ -647,6 +647,9 @@ class VedaSyncWorker(
                             candidate = HostelCodeGenerator.generate(hostel.name)
                         }
                     }
+                    if (!registered) {
+                        return SyncOutcome.RetryableFailure("Unable to register a unique hostel code")
+                    }
                 }
             } else {
                 // UPDATE: NEVER overwrite immutable ownership fields (createdBy, wardenId, hostelId, createdAt)
