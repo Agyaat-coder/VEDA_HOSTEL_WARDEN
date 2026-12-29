@@ -37,7 +37,7 @@ fun AttendanceHistoryScreen(
         topBar = {
             VedaTopBar(
                 title = "Attendance History",
-                subtitle = "Past Sessions & Logs",
+                subtitle = "Browse recorded sessions",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )
@@ -55,20 +55,21 @@ fun AttendanceHistoryScreen(
             verticalArrangement = Arrangement.spacedBy(VedaSpacing.sectionSpacing)
         ) {
             item {
-                VedaSectionHeader(title = "Recorded Session Logs")
+                VedaSectionHeader(title = "Sessions")
             }
 
             if (sessions.isEmpty()) {
                 item {
                     VedaEmptyState(
-                        title = "No History Log Found",
-                        message = "No past attendance sessions recorded in the repository yet.",
+                        title = "No sessions yet",
+                        message = "Your sessions will appear here once attendance begins.",
                         icon = Icons.Filled.HistoryToggleOff
                     )
                 }
             } else {
                 items(sessions, key = { it.sessionId }) { sess ->
-                    val presentCount = currentRecords.count { it.sessionId == sess.sessionId && it.status.name == "PRESENT" }
+                    val byStudent = currentRecords.filter { it.sessionId == sess.sessionId }.associateBy { it.studentId }
+                    val presentCount = students.count { byStudent[it.studentId]?.status?.name == "PRESENT" }
 
                     VedaCard(
                         onClick = { onSessionClick(sess.sessionId) },
@@ -79,7 +80,7 @@ fun AttendanceHistoryScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
                                         .size(40.dp)

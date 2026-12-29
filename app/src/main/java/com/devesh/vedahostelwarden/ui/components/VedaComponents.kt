@@ -1,4 +1,5 @@
 package com.devesh.vedahostelwarden.ui.components
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -323,6 +324,7 @@ fun VedaFilterChip(
 
 @Composable
 fun DetailTopBar(
+    showBack: Boolean = true,
     title: String,
     subtitle: String,
     onBack: () -> Unit,
@@ -332,7 +334,7 @@ fun DetailTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 8.dp),
+            .padding(horizontal = 18.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -341,20 +343,11 @@ fun DetailTopBar(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (subtitle == "BACK_ENABLED") {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable(onClick = onBack),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "‹",
-                        fontSize = 26.sp,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
+            if (showBack) {
+                androidx.compose.material3.IconButton(onClick = onBack) {
+                    androidx.compose.material3.Icon(
+                        androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back", tint = MaterialTheme.colorScheme.primary
                     )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
@@ -364,12 +357,13 @@ fun DetailTopBar(
                     text = title,
                     style = TextStyle(
                         fontSize = 28.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground,
                         lineHeight = 34.sp
                     )
                 )
-                if (subtitle.isNotBlank() && subtitle != "BACK_ENABLED") {
+                if (subtitle.isNotBlank()) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = subtitle,
@@ -401,7 +395,8 @@ fun VedaTopBar(
 ) {
     DetailTopBar(
         title = title,
-        subtitle = if (showBackButton && subtitle.isNullOrEmpty()) "BACK_ENABLED" else (subtitle ?: ""),
+        showBack = showBackButton,
+        subtitle = subtitle.orEmpty(),
         onBack = onBackClick,
         actions = actions
     )
@@ -421,9 +416,11 @@ fun VedaSectionHeader(
     ) {
         Text(
             text = title,
+            modifier = Modifier.weight(1f),
             style = TextStyle(
                 fontSize = 20.sp,
-                fontWeight = FontWeight.ExtraBold,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
                 lineHeight = 26.sp
             )
@@ -912,16 +909,15 @@ fun BottomNavBar(selected: NavTab, onSelect: (NavTab) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 0.dp, vertical = 0.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(72.dp)
-                .background(MaterialTheme.colorScheme.surface, VedaShapes.nav)
-                .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), VedaShapes.nav)
-                .padding(horizontal = 4.dp, vertical = 8.dp),
+                .height(64.dp)
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 4.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -936,7 +932,7 @@ fun BottomNavBar(selected: NavTab, onSelect: (NavTab) -> Unit) {
                     Box(
                         modifier = Modifier
                             .background(
-                                if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                Color.Transparent,
                                 RoundedCornerShape(50),
                             )
                             .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -955,7 +951,7 @@ fun BottomNavBar(selected: NavTab, onSelect: (NavTab) -> Unit) {
                         style = TextStyle(
                             color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                            fontSize = 8.5.sp,
+                            fontSize = 11.sp,
                             letterSpacing = 0.sp
                         ),
                         maxLines = 1,

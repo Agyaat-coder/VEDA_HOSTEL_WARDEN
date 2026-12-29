@@ -36,21 +36,21 @@ private val VedaStudentColorScheme = lightColorScheme(
 )
 
 private val VedaDarkColorScheme = darkColorScheme(
-    primary = Color(0xFF94B2EB),
-    onPrimary = Color(0xFF162338),
+    primary = Color(0xFF91B6FF),
+    onPrimary = Color(0xFF090D19),
     primaryContainer = Color(0xFF243863),
-    onPrimaryContainer = Color(0xFF94B2EB),
+    onPrimaryContainer = Color(0xFF91B6FF),
     secondary = Color(0xFFA0AEC0),
-    onSecondary = Color(0xFF162338),
-    background = Color(0xFF162338),
+    onSecondary = Color(0xFF090D19),
+    background = Color(0xFF090D19),
     onBackground = Color(0xFFF1F5FD),
-    surface = Color(0xFF0D172A),
+    surface = Color(0xFF1C202E),
     onSurface = Color(0xFFF1F5FD),
-    surfaceVariant = Color(0xFF1E3050),
+    surfaceVariant = Color(0xFF272C3C),
     onSurfaceVariant = Color(0xFFA0AEC0),
     outline = Color(0xFF2B3C58),
     error = Color(0xFFE6A2A6),
-    onError = Color(0xFF162338),
+    onError = Color(0xFF090D19),
     errorContainer = Color(0xFF3E2937),
     onErrorContainer = Color(0xFFE6A2A6)
 )

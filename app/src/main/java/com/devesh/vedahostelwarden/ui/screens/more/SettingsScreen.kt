@@ -56,8 +56,8 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             VedaTopBar(
-                title = "Settings & Preferences",
-                subtitle = "App & Account Controls",
+                title = "Settings",
+                subtitle = "Appearance, language and account",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )

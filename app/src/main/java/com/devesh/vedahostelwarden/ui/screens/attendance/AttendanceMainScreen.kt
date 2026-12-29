@@ -35,7 +35,7 @@ fun AttendanceMainScreen(
     onHistoryClick: () -> Unit
 ) {
     val context = LocalContext.current
-    val sessions by attendanceViewModel.sessions.collectAsState()
+    val allSessions by attendanceViewModel.sessions.collectAsState()
     val students by attendanceViewModel.students.collectAsState()
     val records by attendanceViewModel.currentRecords.collectAsState()
 
@@ -47,13 +47,21 @@ fun AttendanceMainScreen(
             timeZone = TimeZone.getTimeZone("Asia/Kolkata")
         }
     }
-    val todayDateStr = remember { dateSdf.format(Date()) }
+    val now by produceState(Date()) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000L)
+            value = Date()
+        }
+    }
+    val todayDateStr = dateSdf.format(now)
+    val dateKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = dateSdf.timeZone }.format(now)
+    val sessions = allSessions.filter { it.date == dateKey }.sortedBy { it.startTime }
     val totalStudentsCount = students.size
 
     Scaffold(
         topBar = {
             VedaTopBar(
-                title = "Attendance Management",
+                title = "Attendance",
                 subtitle = todayDateStr
             )
         },
@@ -63,7 +71,7 @@ fun AttendanceMainScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 108.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             item {
@@ -83,9 +91,9 @@ fun AttendanceMainScreen(
             } else {
                 items(sessions.size, key = { index -> sessions[index].sessionId }) { index ->
                     val session = sessions[index]
-                    val sessionRecords = records.filter { it.sessionId == session.sessionId }
-                    val presentCount = sessionRecords.count { it.status == com.devesh.vedahostelwarden.data.model.AttendanceStatus.PRESENT }
-                    val absentCount = sessionRecords.count { it.status == com.devesh.vedahostelwarden.data.model.AttendanceStatus.ABSENT }
+                    val byStudent = records.filter { it.sessionId == session.sessionId }.associateBy { it.studentId }
+                    val presentCount = students.count { byStudent[it.studentId]?.status == com.devesh.vedahostelwarden.data.model.AttendanceStatus.PRESENT }
+                    val absentCount = students.count { byStudent[it.studentId]?.status == com.devesh.vedahostelwarden.data.model.AttendanceStatus.ABSENT }
                     val unmarkedCount = (totalStudentsCount - presentCount - absentCount).coerceAtLeast(0)
 
                     SessionCardItem(
@@ -112,7 +120,7 @@ fun AttendanceMainScreen(
                     )
                     VedaOutlinedButton(
                         modifier = Modifier.weight(1f),
-                        text = "History Log",
+                        text = "History",
                         icon = Icons.Filled.History,
                         onClick = onHistoryClick
                     )
@@ -185,8 +193,8 @@ fun AttendanceMainScreen(
                     onClick = {
                         isGeneratingPdf = true
                         showMonthPicker = false
-                        val hId = sessions.firstOrNull()?.hostelId ?: students.firstOrNull()?.hostelId ?: ""
-                        val hName = sessions.firstOrNull()?.hostelName?.takeIf { it.isNotBlank() } ?: "VEDA Hostel"
+                        val hId = allSessions.firstOrNull()?.hostelId ?: students.firstOrNull()?.hostelId ?: ""
+                        val hName = allSessions.firstOrNull()?.hostelName?.takeIf { it.isNotBlank() } ?: "VEDA Hostel"
                         if (hId.isBlank()) {
                             isGeneratingPdf = false
                             Toast.makeText(context, "No hostel loaded yet.", Toast.LENGTH_LONG).show()
@@ -255,174 +263,22 @@ private fun SessionCardItem(
 ) {
     val isMorning = session.sessionType == SessionType.MORNING
 
-    VedaCard(
-        onClick = onViewClick,
-        backgroundColor = MaterialTheme.colorScheme.surface,
-        borderColor = if (session.status == SessionStatus.ACTIVE) EmeraldGreen else MaterialTheme.colorScheme.outline
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (isMorning) Icons.Filled.WbSunny else Icons.Filled.NightsStay,
-                        contentDescription = null,
-                        tint = AmberWarning,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = "${if (isMorning) "Morning" else "Evening"} Session",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "${session.startTime} – ${session.endTime}",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    )
-                }
-            }
-
-            VedaStatusPip(
-                statusText = session.status.name,
-                status = when (session.status) {
-                    SessionStatus.ACTIVE -> "ACTIVE"
-                    SessionStatus.SCHEDULED -> "UPCOMING"
-                    else -> "CLOSED"
-                }
-            )
+    val live = session.status == SessionStatus.ACTIVE
+    val title = if (isMorning) "Morning attendance" else "Evening attendance"
+    val time = "${session.startTime} – ${session.endTime}"
+    if (live) {
+        PremiumSession(title, time, true) {
+            Text("${presentCount + absentCount} of $totalCount marked", fontWeight = FontWeight.Bold)
+            AttendanceSplit(presentCount, absentCount, unmarkedCount)
+            PremiumAction("View attendance", action = onViewClick)
         }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // Numerical Metrics
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "$presentCount",
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        color = EmeraldGreen,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Present",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                )
-            }
-
-            VerticalDivider(
-                modifier = Modifier.height(32.dp),
-                color = MaterialTheme.colorScheme.outline
-            )
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "$absentCount",
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        color = if (absentCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Absent",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                )
-            }
-
-            VerticalDivider(
-                modifier = Modifier.height(32.dp),
-                color = MaterialTheme.colorScheme.outline
-            )
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "$unmarkedCount",
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        color = if (unmarkedCount > 0) AmberWarning else MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Unmarked",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                )
-            }
-
-            VerticalDivider(
-                modifier = Modifier.height(32.dp),
-                color = MaterialTheme.colorScheme.outline
-            )
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "$totalCount",
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Total",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                )
-            }
+    } else {
+        PremiumGroup(title) {
+            val state = session.status.name.lowercase().replaceFirstChar { it.uppercase() }
+            val detail = if (session.status == SessionStatus.CLOSED)
+                "$presentCount present · $absentCount absent · $unmarkedCount unmarked"
+            else "View session"
+            PremiumRow(state, time, detail, action = onViewClick)
         }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Ratio Indicator Bar
-        val ratio = if (totalCount > 0) (presentCount.toFloat() / totalCount.toFloat()).coerceIn(0f, 1f) else 0f
-        LinearProgressIndicator(
-            progress = { ratio },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .clip(VedaShapes.small),
-            color = EmeraldGreen,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        VedaButton(
-            text = "View Attendance",
-            icon = Icons.Filled.Visibility,
-            containerColor = if (session.status == SessionStatus.ACTIVE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = if (session.status == SessionStatus.ACTIVE) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-            onClick = onViewClick
-        )
     }
 }

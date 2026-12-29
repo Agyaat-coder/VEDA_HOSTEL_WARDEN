@@ -37,6 +37,7 @@ fun MainScreen(
     onNavigateToStudentDetails: (String) -> Unit,
     onNavigateToCreateSession: () -> Unit,
     onNavigateToLiveAttendance: (String) -> Unit,
+    onReviewUnmarked: (String) -> Unit,
     onNavigateToAttendanceHistory: () -> Unit,
     onNavigateToCreateNotice: () -> Unit,
     onNavigateToHostel: () -> Unit,
@@ -54,6 +55,7 @@ fun MainScreen(
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { primaryTabs.size })
     val coroutineScope = rememberCoroutineScope()
 
+    var openPending by remember { mutableStateOf(false) }
     val currentRoute = primaryTabs[pagerState.currentPage].route
 
     var showExitDialog by remember { mutableStateOf(false) }
@@ -147,12 +149,16 @@ fun MainScreen(
                     onNavigateToCreateHostel = onNavigateToCreateHostel,
                     onNavigateToHostelManagement = onNavigateToHostel,
                     onNavigateToStudents = {
+                        openPending = true
                         coroutineScope.launch { pagerState.animateScrollToPage(1) }
                     },
                     onNavigateToAttendance = {
                         coroutineScope.launch { pagerState.animateScrollToPage(2) }
                     },
                     onNavigateToLiveAttendance = onNavigateToLiveAttendance,
+                    onReviewUnmarked = onReviewUnmarked,
+                    onRooms = onNavigateToRooms,
+                    onReports = onNavigateToReports,
                     onNavigateToNotices = {
                         coroutineScope.launch { pagerState.animateScrollToPage(3) }
                     },
@@ -160,6 +166,8 @@ fun MainScreen(
                     onNavigateToContacts = onNavigateToContacts
                 )
                 1 -> StudentListScreen(
+                    openPending = openPending,
+                    onPendingOpened = { openPending = false },
                     studentViewModel = studentViewModel,
                     hostelViewModel = hostelViewModel,
                     onNavigateToStudentDetails = onNavigateToStudentDetails

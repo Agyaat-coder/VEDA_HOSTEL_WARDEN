@@ -1,4 +1,6 @@
 package com.devesh.vedahostelwarden.ui.screens.students
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 
 import android.content.Intent
 import android.net.Uri
@@ -42,7 +44,9 @@ enum class StudentFilterTab {
 fun StudentListScreen(
     studentViewModel: StudentViewModel,
     hostelViewModel: HostelViewModel,
-    onNavigateToStudentDetails: (String) -> Unit
+    onNavigateToStudentDetails: (String) -> Unit,
+    openPending: Boolean = false,
+    onPendingOpened: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val students by studentViewModel.students.collectAsState()
@@ -55,7 +59,15 @@ fun StudentListScreen(
     var searchQuery by remember { mutableStateOf("") }
 
     val activatedCount = remember(students) { students.count { it.activationStatus == ActivationStatus.ACTIVE } }
-    val pendingCount = remember(students) { students.count { it.activationStatus == ActivationStatus.PENDING_ACTIVATION } }
+    val pendingCount = remember(students) { students.count { it.activationStatus == ActivationStatus.PENDING_ACTIVATION && !it.activated } }
+
+    LaunchedEffect(openPending, isStudentsLoading, pendingCount) {
+        if (openPending && !isStudentsLoading) {
+            searchQuery = ""
+            selectedTab = if (pendingCount > 0) StudentFilterTab.PENDING else StudentFilterTab.ALL
+            onPendingOpened()
+        }
+    }
 
     LaunchedEffect(pendingCount) {
         if (pendingCount == 0 && selectedTab == StudentFilterTab.PENDING) {
@@ -88,7 +100,7 @@ fun StudentListScreen(
             val matchesTab = when (selectedTab) {
                 StudentFilterTab.ALL -> true
                 StudentFilterTab.ACTIVATED -> student.activationStatus == ActivationStatus.ACTIVE
-                StudentFilterTab.PENDING -> student.activationStatus == ActivationStatus.PENDING_ACTIVATION
+                StudentFilterTab.PENDING -> student.activationStatus == ActivationStatus.PENDING_ACTIVATION && !student.activated
             }
             val matchesSearch = searchQuery.isBlank() ||
                     student.fullName.contains(searchQuery, ignoreCase = true) ||
@@ -118,8 +130,8 @@ fun StudentListScreen(
     Scaffold(
         topBar = {
             VedaTopBar(
-                title = "Student Directory",
-                subtitle = "${students.size} Enrolled Students • $activatedCount Active"
+                title = "Students",
+                subtitle = "${students.size} enrolled · $activatedCount active"
             )
         },
         containerColor = MaterialTheme.colorScheme.background
@@ -150,14 +162,14 @@ fun StudentListScreen(
             VedaSearchField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = "Search by name, roll, room, or phone..."
+                placeholder = "Name, roll number, room or phone"
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
             // Compact Filter Chips
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 availableTabs.forEach { tab ->
@@ -218,7 +230,7 @@ fun StudentListScreen(
                             }
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "No Students Joined Yet",
+                                text = "No students yet",
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     color = MaterialTheme.colorScheme.onSurface,
                                     fontWeight = FontWeight.Bold
@@ -226,7 +238,7 @@ fun StudentListScreen(
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "No students have joined yet. Share your Hostel Code with students so they can join automatically from the Student app.",
+                                text = "Share your hostel code so students can join in the Student app.",
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 ),

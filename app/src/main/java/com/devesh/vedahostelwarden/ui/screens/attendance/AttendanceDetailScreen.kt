@@ -1,6 +1,8 @@
 package com.devesh.vedahostelwarden.ui.screens.attendance
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,6 +31,7 @@ enum class DetailFilterTab {
 
 @Composable
 fun AttendanceDetailScreen(
+    startPending: Boolean = false,
     sessionId: String,
     attendanceViewModel: AttendanceViewModel,
     onNavigateBack: () -> Unit
@@ -41,8 +44,8 @@ fun AttendanceDetailScreen(
         sessions.find { it.sessionId == sessionId }
     }
 
-    var selectedTab by remember { mutableStateOf(DetailFilterTab.ALL) }
-    var searchQuery by remember { mutableStateOf("") }
+    var selectedTab by androidx.compose.runtime.saveable.rememberSaveable(sessionId) { mutableStateOf(if (startPending) DetailFilterTab.NOT_MARKED else DetailFilterTab.ALL) }
+    var searchQuery by androidx.compose.runtime.saveable.rememberSaveable(sessionId) { mutableStateOf("") }
 
     val rows = remember(sessionId, students, currentRecords) {
         attendanceViewModel.getAttendanceRowsForSession(sessionId, students, currentRecords)
@@ -73,8 +76,8 @@ fun AttendanceDetailScreen(
         }
     }
 
-    val sessionTitle = currentSession?.let { "${it.sessionType.name} ATTENDANCE" } ?: "ATTENDANCE DETAIL"
-    val sessionTimeText = currentSession?.let { "${it.date} • ${it.startTime} – ${it.endTime}" } ?: ""
+    val sessionTitle = currentSession?.let { "${it.sessionType.name.lowercase().replaceFirstChar { c -> c.uppercase() }} attendance" } ?: "Attendance"
+    val sessionTimeText = currentSession?.let { "${it.date} · ${it.startTime} – ${it.endTime} · ${it.status.name.lowercase()}" } ?: ""
 
     Scaffold(
         topBar = {
@@ -95,57 +98,19 @@ fun AttendanceDetailScreen(
         ) {
             Spacer(modifier = Modifier.height(VedaSpacing.md))
 
-            // Stats Banner Card
-            VedaCard(backgroundColor = MaterialTheme.colorScheme.raisedSurface) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "$presentCount / $totalCount Present ($presentPercentage%)",
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                color = MaterialTheme.colorScheme.success,
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Present: $presentCount  •  Absent: $absentCount  •  Unmarked: $notMarkedCount",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        )
-                    }
-
-                    if (currentSession != null) {
-                        VedaStatusChip(
-                            statusText = currentSession.status.name,
-                            textColor = if (currentSession.status.name == "ACTIVE") MaterialTheme.colorScheme.success else MaterialTheme.colorScheme.onSurfaceVariant,
-                            backgroundColor = if (currentSession.status.name == "ACTIVE") MaterialTheme.colorScheme.successSoft else MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    }
+            Surface(shape = VedaShapes.card, color = androidx.compose.ui.graphics.Color(0xFF101451),
+                contentColor = androidx.compose.ui.graphics.Color.White) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp)) {
+                    Text("${presentCount + absentCount} of $totalCount marked · $presentPercentage% present",
+                        fontWeight = FontWeight.SemiBold)
+                    AttendanceSplit(presentCount, absentCount, notMarkedCount)
                 }
-
-                Spacer(modifier = Modifier.height(VedaSpacing.md))
-
-                LinearProgressIndicator(
-                    progress = { if (totalCount > 0) presentCount.toFloat() / totalCount else 0f },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(CircleShape),
-                    color = MaterialTheme.colorScheme.success,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                )
             }
-
-            Spacer(modifier = Modifier.height(VedaSpacing.md))
+            Spacer(Modifier.height(10.dp))
 
             // Filter Tabs
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(VedaSpacing.sm)
             ) {
                 DetailFilterTab.values().forEach { tab ->
@@ -191,7 +156,7 @@ fun AttendanceDetailScreen(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 label = "",
-                placeholder = "Search student by name, roll, or room...",
+                placeholder = "Name, roll number or room",
                 leadingIcon = Icons.Filled.Search
             )
 
@@ -205,8 +170,8 @@ fun AttendanceDetailScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     VedaEmptyState(
-                        title = if (rows.isEmpty()) "No Students Found" else "No Matching Students",
-                        message = if (rows.isEmpty()) "No student roster generated for this session." else "Try adjusting your search query or filter tab.",
+                        title = if (rows.isEmpty()) "No students" else if (selectedTab == DetailFilterTab.NOT_MARKED && notMarkedCount == 0) "Everyone is marked" else "No matches",
+                        message = if (rows.isEmpty()) "No students are listed for this session." else if (selectedTab == DetailFilterTab.NOT_MARKED && notMarkedCount == 0) "Select All to review attendance." else "Try a different name, room or filter.",
                         icon = Icons.Filled.PersonSearch
                     )
                 }

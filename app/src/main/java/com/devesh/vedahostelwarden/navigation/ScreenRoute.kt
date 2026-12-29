@@ -18,7 +18,7 @@ sealed class ScreenRoute(val route: String) {
         fun createRoute(studentId: String) = "student_details/$studentId"
     }
     object AttendanceSchedule : ScreenRoute("attendance_schedule")
-    object AttendanceDetail : ScreenRoute("attendance_detail/{sessionId}") {
+    object AttendanceDetail : ScreenRoute("attendance_detail/{sessionId}?pending={pending}") {
         fun createRoute(sessionId: String) = "attendance_detail/$sessionId"
     }
     object AttendanceHistory : ScreenRoute("attendance_history")

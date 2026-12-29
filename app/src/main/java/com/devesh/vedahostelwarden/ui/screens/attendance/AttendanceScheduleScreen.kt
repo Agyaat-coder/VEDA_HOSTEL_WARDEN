@@ -64,7 +64,7 @@ fun AttendanceScheduleScreen(
         topBar = {
             VedaTopBar(
                 title = "Attendance Schedule",
-                subtitle = "Configure daily recurring attendance windows",
+                subtitle = "Set the daily opening and closing times",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )
@@ -84,13 +84,13 @@ fun AttendanceScheduleScreen(
             Spacer(modifier = Modifier.height(VedaSpacing.md))
 
             VedaCard(backgroundColor = MaterialTheme.colorScheme.raisedSurface) {
-                VedaSectionHeader(title = "Daily Recurring Schedule")
+                VedaSectionHeader(title = "Daily schedule")
 
                 Spacer(modifier = Modifier.height(VedaSpacing.md))
 
                 // MORNING SESSION TIME WINDOWS
                 Text(
-                    text = "MORNING SESSION WINDOW",
+                    text = "Morning attendance",
                     style = MaterialTheme.typography.labelMedium.copy(
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold
@@ -132,7 +132,7 @@ fun AttendanceScheduleScreen(
 
                 // EVENING SESSION TIME WINDOWS
                 Text(
-                    text = "EVENING SESSION WINDOW",
+                    text = "Evening attendance",
                     style = MaterialTheme.typography.labelMedium.copy(
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold
@@ -193,7 +193,7 @@ fun AttendanceScheduleScreen(
                             Spacer(modifier = Modifier.width(VedaSpacing.sm))
                             Column {
                                 Text(
-                                    text = "Authoritative Timezone",
+                                    text = "Time zone",
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

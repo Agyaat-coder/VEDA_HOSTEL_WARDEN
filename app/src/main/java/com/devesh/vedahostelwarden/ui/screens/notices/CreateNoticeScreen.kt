@@ -40,7 +40,7 @@ fun CreateNoticeScreen(
         topBar = {
             VedaTopBar(
                 title = "Create Notice",
-                subtitle = "Publish announcement to hostel students",
+                subtitle = "Share an update with your hostel",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )

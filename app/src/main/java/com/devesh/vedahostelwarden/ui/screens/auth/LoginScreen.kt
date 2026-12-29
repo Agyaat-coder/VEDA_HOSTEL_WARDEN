@@ -94,22 +94,7 @@ fun LoginScreen(
         ) {
             Spacer(modifier = Modifier.height(VedaSpacing.sm))
 
-            // Shield Icon & Brand Header
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Shield,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(36.dp)
-                )
-            }
-
+            com.devesh.vedahostelwarden.ui.components.CampusHeader("Smart Warden")
             Spacer(modifier = Modifier.height(VedaSpacing.sm))
 
             Text(
@@ -121,17 +106,6 @@ fun LoginScreen(
                 style = MaterialTheme.typography.headlineMedium.copy(
                     color = MaterialTheme.colorScheme.onBackground,
                     fontWeight = FontWeight.ExtraBold
-                )
-            )
-
-            Spacer(modifier = Modifier.height(2.dp))
-
-            Text(
-                text = "VEDA Smart Warden",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp
                 )
             )
 

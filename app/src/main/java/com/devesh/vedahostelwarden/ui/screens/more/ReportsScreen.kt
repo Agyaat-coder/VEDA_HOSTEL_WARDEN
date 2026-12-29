@@ -1,4 +1,6 @@
 package com.devesh.vedahostelwarden.ui.screens.more
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -69,7 +71,7 @@ fun ReportsScreen(
     Scaffold(
         topBar = {
             VedaTopBar(
-                title = "Student Reports & Feedback",
+                title = "Reports & feedback",
                 subtitle = "${reports.size} Reports • ${feedbackList.size} Feedback",
                 showBackButton = true,
                 onBackClick = onNavigateBack
@@ -87,7 +89,7 @@ fun ReportsScreen(
 
             // Filter Tabs
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(VedaSpacing.sm)
             ) {
                 SupportFilterTab.values().forEach { tab ->
@@ -131,14 +133,15 @@ fun ReportsScreen(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 label = "",
-                placeholder = "Search reports or feedback by student, room, text...",
+                placeholder = "Student, room or message",
                 leadingIcon = Icons.Filled.Search
             )
 
             Spacer(modifier = Modifier.height(VedaSpacing.md))
 
             if ((selectedTab == SupportFilterTab.PROBLEMS || selectedTab == SupportFilterTab.ALL) && filteredReports.isNotEmpty()) {
-                VedaSectionHeader(title = "Problem Reports (Open: $openCount • Progress: $inProgressCount • Resolved: $resolvedCount)")
+                Text("$openCount open · $inProgressCount in progress · $resolvedCount resolved",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(VedaSpacing.xs))
             }
 

@@ -14,7 +14,7 @@ object VedaSpacing {
     val xxxl: Dp = 48.dp
 
     // Official Layout Tokens (Matching Student App Source of Truth)
-    val screenPaddingHorizontal: Dp = 24.dp // 24dp horizontal screen gutter
+    val screenPaddingHorizontal: Dp = 18.dp
     val cardPadding: Dp = 20.dp            // 20dp card padding
     val cardSpacing: Dp = 12.dp
     val sectionSpacing: Dp = 16.dp

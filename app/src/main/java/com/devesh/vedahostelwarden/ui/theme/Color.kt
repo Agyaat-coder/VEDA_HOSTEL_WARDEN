@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.Color
 // ==================================================
 
 // Canvas & Surface Colors
-val VedaCanvasBg = Color(0xFFF4F6FA)            // Soft cool gray background
+val VedaCanvasBg = Color(0xFFF4F5F9)            // Soft cool gray background
 val VedaCardSurface = Color(0xFFFFFFFF)          // Pure white card surface
 val VedaHairlineBorder = Color(0xFFE8EEF5)       // Hairline subtle card border
 val VedaInputBg = Color(0xFFFFFFFF)              // Pure white input surface
@@ -22,7 +22,7 @@ val VedaSlateText = Color(0xFF64748B)            // Subtitles & metadata slate g
 val VedaMutedText = Color(0xFF94A3B8)            // Muted placeholder text
 
 // Brand & Icon Colors
-val VedaPrimaryNavy = Color(0xFF1E3A8A)          // Primary action deep navy button & icon tint
+val VedaPrimaryNavy = Color(0xFF214CC9)          // Primary action deep navy button & icon tint
 val VedaSoftBlueContainer = Color(0xFFEBF2FE)    // Icon container soft-blue fill & active tab pill
 
 // Status Pill Colors

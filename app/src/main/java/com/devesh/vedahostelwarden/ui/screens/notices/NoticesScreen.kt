@@ -1,4 +1,6 @@
 package com.devesh.vedahostelwarden.ui.screens.notices
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -92,14 +94,14 @@ fun NoticesScreen(
                 VedaSearchField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = "Search notice by title, message, or category..."
+                    placeholder = "Title, message or category"
                 )
             }
 
             // Item 2: Filter Chips
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     NoticeFilterTab.values().forEach { tab ->

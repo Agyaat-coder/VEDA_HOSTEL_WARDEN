@@ -98,6 +98,7 @@ fun AppNavHost(
                 onNavigateToCreateSession = {
                     rootNavController.navigate(ScreenRoute.AttendanceSchedule.route)
                 },
+                onReviewUnmarked = { id -> rootNavController.navigate(ScreenRoute.AttendanceDetail.createRoute(id) + "?pending=true") },
                 onNavigateToLiveAttendance = { sessionId ->
                     rootNavController.navigate(ScreenRoute.AttendanceDetail.createRoute(sessionId))
                 },
@@ -200,10 +201,11 @@ fun AppNavHost(
 
         composable(
             route = ScreenRoute.AttendanceDetail.route,
-            arguments = listOf(navArgument("sessionId") { type = NavType.StringType })
+            arguments = listOf(navArgument("sessionId") { type = NavType.StringType }, navArgument("pending") { type = NavType.BoolType; defaultValue = false })
         ) { backStackEntry ->
             val sessionId = backStackEntry.arguments?.getString("sessionId") ?: ""
             AttendanceDetailScreen(
+                startPending = backStackEntry.arguments?.getBoolean("pending") == true,
                 sessionId = sessionId,
                 attendanceViewModel = attendanceViewModel,
                 onNavigateBack = { rootNavController.popBackStack() }

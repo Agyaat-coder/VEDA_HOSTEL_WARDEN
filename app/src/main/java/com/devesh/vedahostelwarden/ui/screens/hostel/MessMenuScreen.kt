@@ -65,8 +65,8 @@ fun MessMenuScreen(
     Scaffold(
         topBar = {
             VedaTopBar(
-                title = "Mess Menu Management",
-                subtitle = "Weekly 7-Day Schedule (3 Meals Daily)",
+                title = "Mess menu",
+                subtitle = "Manage meals for each day of the week",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )

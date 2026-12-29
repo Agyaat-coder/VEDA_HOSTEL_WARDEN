@@ -119,6 +119,7 @@ class DashboardViewModel(
     val hostelCodeActive: StateFlow<Boolean?> =
         (hostelRepo as? LocalFirstHostelRepository)?.hostelCodeActive
             ?: MutableStateFlow<Boolean?>(null).asStateFlow()
+    val reports = RepositoryProvider.supportRepository.reportsFlow
     val students: StateFlow<List<Student>> = studentRepo.students
     val sessions: StateFlow<List<AttendanceSession>> = attendanceRepo.sessions
     val activeSession: StateFlow<AttendanceSession?> = attendanceRepo.activeSession

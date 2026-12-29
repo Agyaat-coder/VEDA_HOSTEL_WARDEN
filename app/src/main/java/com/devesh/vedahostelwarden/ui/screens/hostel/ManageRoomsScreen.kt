@@ -59,8 +59,8 @@ fun ManageRoomsScreen(
     Scaffold(
         topBar = {
             VedaTopBar(
-                title = "Manage Rooms",
-                subtitle = "${hostel?.name ?: "Hostel"} • ${rooms.size} Total Rooms",
+                title = "Rooms",
+                subtitle = "${hostel?.name ?: "Hostel"} • ${rooms.size} rooms",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )
@@ -152,7 +152,7 @@ fun ManageRoomsScreen(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Total Rooms",
+                            text = "rooms",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
