@@ -1,0 +1,529 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===== Authentication Helpers =====
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function isAnonymousAuth() {
+      return isAuthenticated() &&
+        ('firebase' in request.auth.token) &&
+        ('sign_in_provider' in request.auth.token.firebase) &&
+        request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+
+    // ===== Student Identity Helpers =====
+    function hasStudentMapping() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/studentUsers/$(request.auth.uid));
+    }
+
+    function getStudentMapping() {
+      return get(/databases/$(database)/documents/studentUsers/$(request.auth.uid)).data;
+    }
+
+    function studentDocPath(hostelId, studentId) {
+      return /databases/$(database)/documents/hostels/$(hostelId)/students/$(studentId);
+    }
+
+    function isStudentDocActive(stData) {
+      return ('studentUid' in stData) &&
+        stData.studentUid == request.auth.uid &&
+        (stData.activated == true || stData.isActivated == true) &&
+        (!('isActive' in stData) || stData.isActive == true) &&
+        (!('deactivated' in stData) || stData.deactivated != true) &&
+        (!('activationStatus' in stData) || !(stData.activationStatus in ['DEACTIVATED', 'DISABLED', 'REVOKED', 'INACTIVE'])) &&
+        (!('status' in stData) || !(stData.status in ['DEACTIVATED', 'DISABLED', 'INACTIVE']));
+    }
+
+    function isActiveStudentOfHostel(hostelId) {
+      return hasStudentMapping() &&
+        ('hostelId' in getStudentMapping()) &&
+        getStudentMapping().hostelId == hostelId &&
+        ('isActivated' in getStudentMapping()) &&
+        getStudentMapping().isActivated == true &&
+        (!('isActive' in getStudentMapping()) || getStudentMapping().isActive == true) &&
+        ('studentId' in getStudentMapping()) &&
+        exists(studentDocPath(hostelId, getStudentMapping().studentId)) &&
+        isStudentDocActive(get(studentDocPath(hostelId, getStudentMapping().studentId)).data);
+    }
+
+    function isSelfStudent(hostelId, studentId) {
+      return isActiveStudentOfHostel(hostelId) &&
+        getStudentMapping().studentId == studentId;
+    }
+
+    // ===== Warden Identity Helpers =====
+    function hasWardenDoc() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/wardens/$(request.auth.uid));
+    }
+
+    function getWarden() {
+      return get(/databases/$(database)/documents/wardens/$(request.auth.uid)).data;
+    }
+
+    function isValidWardenIdentity() {
+      return isAuthenticated() &&
+        !isAnonymousAuth() &&
+        !hasStudentMapping() &&
+        hasWardenDoc() &&
+        ('role' in getWarden() && getWarden().role == 'warden');
+    }
+
+    function isHostelWarden(hostelId) {
+      return isAuthenticated() &&
+        !isAnonymousAuth() &&
+        !hasStudentMapping() && (
+          (exists(/databases/$(database)/documents/hostels/$(hostelId)) &&
+            get(/databases/$(database)/documents/hostels/$(hostelId)).data.createdBy == request.auth.uid) ||
+          (isValidWardenIdentity() &&
+            ('hostelId' in getWarden()) &&
+            getWarden().hostelId == hostelId)
+        );
+    }
+
+    // ===== Student Document Update Helpers =====
+    function isValidWardenStudentRosterUpdate() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+        'activated', 'isActivated', 'studentUid', 'activatedAt',
+        'isActive', 'deactivated', 'activationStatus', 'activationCode',
+        'hostelId', 'studentId', 'createdAt'
+      ]);
+    }
+
+    function isValidWardenStudentDeactivate() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+        'activated', 'isActivated', 'studentUid', 'activatedAt',
+        'activationCode', 'hostelId', 'studentId', 'createdAt'
+      ]) &&
+      request.resource.data.isActive == false &&
+      request.resource.data.deactivated == true &&
+      request.resource.data.activationStatus == 'DEACTIVATED';
+    }
+
+    function isValidWardenStudentReactivate() {
+      let hasUid = ('studentUid' in resource.data) &&
+        resource.data.studentUid is string &&
+        resource.data.studentUid.size() > 0;
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+        'studentUid', 'activatedAt', 'activationCode', 'hostelId', 'studentId', 'createdAt'
+      ]) &&
+      request.resource.data.isActive == true &&
+      request.resource.data.deactivated == false &&
+      (
+        (hasUid &&
+          request.resource.data.activated == true &&
+          request.resource.data.isActivated == true &&
+          request.resource.data.activationStatus == 'ACTIVATED') ||
+        (!hasUid &&
+          request.resource.data.activated == false &&
+          request.resource.data.isActivated == false &&
+          request.resource.data.activationStatus == 'PENDING_ACTIVATION')
+      );
+    }
+
+    function isKeyUnconsumed(data) {
+      return (!('used' in data) || data.used != true) &&
+        (!('isUsed' in data) || data.isUsed != true) &&
+        (!('usedAt' in data) || data.usedAt == null);
+    }
+
+    // ===== Asia/Kolkata (UTC+05:30) Time Helpers =====
+    function istEpochMillis() {
+      return request.time.toMillis() + 19800000;
+    }
+
+    function getIstCurrentMinutes() {
+      return int((istEpochMillis() / 60000) % 1440);
+    }
+
+    function twoDigits(n) {
+      return n < 10 ? ('0' + string(n)) : string(n);
+    }
+
+    // Howard Hinnant civil-from-days conversion for exact UTC+05:30 yyyy-MM-dd
+    function getIstDateString() {
+      let z = int(istEpochMillis() / 86400000) + 719468;
+      let era = int(z / 146097);
+      let doe = z - era * 146097;
+      let yoe = int((doe - int(doe / 1460) + int(doe / 36524) - int(doe / 146096)) / 365);
+      let y = yoe + era * 400;
+      let doy = doe - (365 * yoe + int(yoe / 4) - int(yoe / 100));
+      let mp = int((5 * doy + 2) / 153);
+      let d = doy - int((153 * mp + 2) / 5) + 1;
+      let m = mp < 10 ? (mp + 3) : (mp - 9);
+      let year = m <= 2 ? (y + 1) : y;
+      return string(year) + '-' + twoDigits(m) + '-' + twoDigits(d);
+    }
+
+    function getSchedule(hostelId) {
+      return get(/databases/$(database)/documents/hostels/$(hostelId)/attendanceSchedule/config).data;
+    }
+
+    function parseMinutes(timeStr) {
+      return (timeStr is string && timeStr.matches('^[0-2][0-9]:[0-5][0-9]$')) ?
+        (int(timeStr[0:2]) * 60 + int(timeStr[3:5])) : -1;
+    }
+
+    function isTimeInWindow(currentMins, startStr, endStr) {
+      let startMins = parseMinutes(startStr);
+      let endMins = parseMinutes(endStr);
+      return startMins != -1 && endMins != -1 && (
+        (startMins <= endMins) ?
+          (currentMins >= startMins && currentMins < endMins) :
+          (currentMins >= startMins || currentMins < endMins)
+      );
+    }
+
+    function isSafeDocIdMatchesSuffix(recordId, studentId) {
+      return recordId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_(MORNING|EVENING)_.+$') &&
+        recordId.size() == 19 + studentId.size() &&
+        recordId[recordId.size() - studentId.size() - 1 : recordId.size()] == '_' + studentId;
+    }
+
+    function isValidWardenAttendanceWrite(hostelId, recordId) {
+      return isHostelWarden(hostelId) &&
+        (!('hostelId' in request.resource.data) || request.resource.data.hostelId == hostelId) &&
+        (!('status' in request.resource.data) || request.resource.data.status in ['PRESENT', 'ABSENT']) &&
+        (!('sessionType' in request.resource.data) || request.resource.data.sessionType in ['MORNING', 'EVENING']) &&
+        (!('sessionId' in request.resource.data) || request.resource.data.sessionId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_(MORNING|EVENING)$')) &&
+        (
+          !('sessionId' in request.resource.data) ||
+          !('studentId' in request.resource.data) ||
+          recordId == request.resource.data.sessionId + '_' + request.resource.data.studentId
+        );
+    }
+
+    // ===== Explicitly Denied Unused / Server-Only Collections =====
+    match /users/{userId} {
+      allow read, write: if false;
+    }
+
+    match /activationRateLimits/{uid} {
+      allow read, write: if false;
+    }
+
+    match /notificationEvents/{eventId} {
+      allow read, write: if false;
+    }
+
+    // ===== Warden Profiles =====
+    match /wardens/{wardenUid} {
+      allow get: if isAuthenticated() && !isAnonymousAuth() && !hasStudentMapping() && (
+        isOwner(wardenUid) ||
+        (isValidWardenIdentity() &&
+          ('hostelId' in getWarden()) &&
+          getWarden().hostelId != null &&
+          resource != null &&
+          resource.data.hostelId == getWarden().hostelId)
+      );
+
+      allow list: if isValidWardenIdentity() &&
+        ('hostelId' in getWarden()) &&
+        getWarden().hostelId != null &&
+        resource.data.hostelId == getWarden().hostelId;
+
+      allow create: if isOwner(wardenUid) &&
+        !isAnonymousAuth() &&
+        !hasStudentMapping() &&
+        request.resource.data.role == 'warden' &&
+        (!('uid' in request.resource.data) || request.resource.data.uid == wardenUid) &&
+        (!('hostelId' in request.resource.data) || request.resource.data.hostelId == null);
+
+      allow update: if isOwner(wardenUid) &&
+        !isAnonymousAuth() &&
+        !hasStudentMapping() &&
+        ('role' in resource.data && resource.data.role == 'warden') &&
+        request.resource.data.role == 'warden' &&
+        (
+          (!('uid' in resource.data) && !('uid' in request.resource.data)) ||
+          (('uid' in request.resource.data) && request.resource.data.uid == wardenUid)
+        ) &&
+        (
+          (!('hostelId' in resource.data) && !('hostelId' in request.resource.data)) ||
+          (('hostelId' in request.resource.data) && request.resource.data.hostelId == resource.data.hostelId) ||
+          (
+            ('hostelId' in request.resource.data) &&
+            request.resource.data.hostelId == null &&
+            (
+              !('hostelId' in resource.data) ||
+              resource.data.hostelId == null ||
+              !exists(/databases/$(database)/documents/hostels/$(resource.data.hostelId)) ||
+              get(/databases/$(database)/documents/hostels/$(resource.data.hostelId)).data.createdBy != request.auth.uid
+            )
+          ) ||
+          (
+            ('hostelId' in request.resource.data) &&
+            request.resource.data.hostelId is string &&
+            request.resource.data.hostelId.size() > 0 &&
+            existsAfter(/databases/$(database)/documents/hostels/$(request.resource.data.hostelId)) &&
+            getAfter(/databases/$(database)/documents/hostels/$(request.resource.data.hostelId)).data.createdBy == request.auth.uid
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // ===== Student UID Authorization Mapping (Cloud Function-managed) =====
+    match /studentUsers/{userUid} {
+      // Allow any authenticated user to directly GET their own mapping (including when nonexistent).
+      allow get: if request.auth != null &&
+        request.auth.uid == userUid;
+      allow list: if false;
+
+      // Creation and deletion are restricted exclusively to trusted Cloud Functions (Admin SDK).
+      allow create, delete: if false;
+
+      // Preserved for Student app FCM token, notification preferences, and email updates only.
+      // Authorization fields (studentId, hostelId, studentUid, isActivated, isActive) remain immutable.
+      allow update: if isOwner(userUid) &&
+        resource.data.isActivated == true &&
+        isActiveStudentOfHostel(resource.data.hostelId) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'fcmTokens',
+          'notificationPreferences',
+          'email',
+          'updatedAt'
+        ]) &&
+        (!('fcmTokens' in request.resource.data) || request.resource.data.fcmTokens is list) &&
+        (!('notificationPreferences' in request.resource.data) || request.resource.data.notificationPreferences is map) &&
+        (!('email' in request.resource.data) || request.resource.data.email is string);
+    }
+
+    // ===== Hostels & Scoped Subcollections =====
+    match /hostels/{hostelId} {
+      allow get: if isHostelWarden(hostelId) || isActiveStudentOfHostel(hostelId);
+
+      // Allows wardens to query only hostels they own (whereEqualTo("createdBy", request.auth.uid))
+      // without triggering get()/exists() null-value errors during list rule evaluation.
+      allow list: if isAuthenticated() &&
+        !isAnonymousAuth() &&
+        !hasStudentMapping() &&
+        resource.data.createdBy == request.auth.uid;
+
+      allow create: if isAuthenticated() &&
+        !isAnonymousAuth() &&
+        !hasStudentMapping() &&
+        request.resource.data.createdBy == request.auth.uid &&
+        (!('wardenId' in request.resource.data) || request.resource.data.wardenId == request.auth.uid) &&
+        (!('hostelId' in request.resource.data) || request.resource.data.hostelId == hostelId);
+
+      allow update: if isHostelWarden(hostelId) &&
+        request.resource.data.createdBy == resource.data.createdBy &&
+        (!('wardenId' in resource.data) || ('wardenId' in request.resource.data && request.resource.data.wardenId == resource.data.wardenId)) &&
+        (!('hostelId' in resource.data) || ('hostelId' in request.resource.data && request.resource.data.hostelId == resource.data.hostelId)) &&
+        (!('createdAt' in resource.data) || ('createdAt' in request.resource.data && request.resource.data.createdAt == resource.data.createdAt));
+
+      allow delete: if isHostelWarden(hostelId);
+
+      // Rooms (Warden-managed)
+      match /rooms/{roomId} {
+        allow read: if isHostelWarden(hostelId);
+        allow create, update: if isHostelWarden(hostelId) &&
+          (!('hostelId' in request.resource.data) || request.resource.data.hostelId == hostelId);
+        allow delete: if isHostelWarden(hostelId);
+      }
+
+      // Attendance Schedule Config
+      match /attendanceSchedule/{configDoc} {
+        allow read: if isHostelWarden(hostelId) || isActiveStudentOfHostel(hostelId);
+        allow create, update: if isHostelWarden(hostelId) &&
+          (!('hostelId' in request.resource.data) || request.resource.data.hostelId == hostelId) &&
+          (!('timezone' in request.resource.data) || request.resource.data.timezone == 'Asia/Kolkata');
+        allow delete: if isHostelWarden(hostelId);
+      }
+
+      // Unused attendanceSessions collection (explicit default-deny)
+      match /attendanceSessions/{sessionId} {
+        allow read, write: if false;
+      }
+
+      // Students
+      match /students/{studentId} {
+        allow read: if isHostelWarden(hostelId) || isSelfStudent(hostelId, studentId);
+
+        allow create: if isHostelWarden(hostelId) &&
+          (!('hostelId' in request.resource.data) || request.resource.data.hostelId == hostelId) &&
+          (!('studentId' in request.resource.data) || request.resource.data.studentId == studentId) &&
+          (!('activated' in request.resource.data) || request.resource.data.activated == false) &&
+          (!('isActivated' in request.resource.data) || request.resource.data.isActivated == false) &&
+          (!('studentUid' in request.resource.data) || request.resource.data.studentUid == null) &&
+          !('activationCode' in request.resource.data);
+
+        allow update: if (
+          isHostelWarden(hostelId) && (
+            isValidWardenStudentRosterUpdate() ||
+            isValidWardenStudentDeactivate() ||
+            isValidWardenStudentReactivate()
+          )
+        ) || (
+          isSelfStudent(hostelId, studentId) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'fcmTokens',
+            'notificationPreferences',
+            'email'
+          ]) &&
+          (!('fcmTokens' in request.resource.data) || request.resource.data.fcmTokens is list) &&
+          (!('notificationPreferences' in request.resource.data) || request.resource.data.notificationPreferences is map) &&
+          (!('email' in request.resource.data) || request.resource.data.email is string)
+        );
+
+        allow delete: if isHostelWarden(hostelId);
+      }
+
+      // Activation Keys (Wardens of this hostel only; completely hidden from students; consumed keys immutable)
+      match /activationKeys/{keyId} {
+        allow read: if isHostelWarden(hostelId);
+
+        allow create: if isHostelWarden(hostelId) &&
+          request.resource.data.hostelId == hostelId &&
+          request.resource.data.studentId is string &&
+          request.resource.data.studentId.size() > 0 &&
+          request.resource.data.keyHash is string &&
+          request.resource.data.keyHash.size() == 64 &&
+          !('activationCode' in request.resource.data) &&
+          isKeyUnconsumed(request.resource.data);
+
+        allow update: if isHostelWarden(hostelId) &&
+          isKeyUnconsumed(resource.data) &&
+          isKeyUnconsumed(request.resource.data) &&
+          !('activationCode' in request.resource.data) &&
+          request.resource.data.keyHash == resource.data.keyHash &&
+          request.resource.data.hostelId == resource.data.hostelId &&
+          request.resource.data.studentId == resource.data.studentId;
+
+        allow delete: if isHostelWarden(hostelId) &&
+          isKeyUnconsumed(resource.data);
+      }
+
+      // Notices (Students read ONLY published AND active notices)
+      match /notices/{noticeId} {
+        allow read: if isHostelWarden(hostelId) || (
+          isActiveStudentOfHostel(hostelId) &&
+          resource.data.isActive == true &&
+          resource.data.isPublished == true
+        );
+        allow create, update: if isHostelWarden(hostelId) &&
+          (!('hostelId' in request.resource.data) || request.resource.data.hostelId == hostelId) &&
+          (!('isActive' in request.resource.data && 'isPublished' in request.resource.data) ||
+            request.resource.data.isActive == request.resource.data.isPublished) &&
+          (!('status' in request.resource.data && 'isPublished' in request.resource.data) ||
+            !(request.resource.data.status in ['DRAFT', 'ARCHIVED']) ||
+            request.resource.data.isPublished == false);
+        allow delete: if isHostelWarden(hostelId);
+      }
+
+      // Important Contacts (Students read ONLY active contacts)
+      match /contacts/{contactId} {
+        allow read: if isHostelWarden(hostelId) || (
+          isActiveStudentOfHostel(hostelId) &&
+          resource.data.isActive == true
+        );
+        allow create, update: if isHostelWarden(hostelId) &&
+          (!('hostelId' in request.resource.data) || request.resource.data.hostelId == hostelId);
+        allow delete: if isHostelWarden(hostelId);
+      }
+
+      // Mess Menus (Students read ONLY published menus)
+      match /messMenus/{menuId} {
+        allow read: if isHostelWarden(hostelId) || (
+          isActiveStudentOfHostel(hostelId) &&
+          resource.data.isPublished == true
+        );
+        allow create, update: if isHostelWarden(hostelId) &&
+          (!('hostelId' in request.resource.data) || request.resource.data.hostelId == hostelId);
+        allow delete: if isHostelWarden(hostelId);
+      }
+
+      // Attendance Records (Strict IST date, schedule window, deterministic ID, server timestamp)
+      match /attendanceRecords/{recordId} {
+        allow get: if isHostelWarden(hostelId) || (
+          isActiveStudentOfHostel(hostelId) && (
+            resource == null
+              ? isSafeDocIdMatchesSuffix(recordId, getStudentMapping().studentId)
+              : resource.data.studentId == getStudentMapping().studentId
+          )
+        );
+
+        allow list: if isHostelWarden(hostelId) || (
+          isActiveStudentOfHostel(hostelId) &&
+          resource.data.studentId == getStudentMapping().studentId
+        );
+
+        allow create: if isValidWardenAttendanceWrite(hostelId, recordId) || (
+          isActiveStudentOfHostel(hostelId) &&
+          request.resource.data.keys().hasAll([
+            'recordId', 'sessionId', 'studentId', 'studentUid',
+            'hostelId', 'sessionType', 'status', 'markedAt'
+          ]) &&
+          request.resource.data.studentId == getStudentMapping().studentId &&
+          request.resource.data.studentUid == request.auth.uid &&
+          request.resource.data.hostelId == hostelId &&
+          request.resource.data.sessionType in ['MORNING', 'EVENING'] &&
+          request.resource.data.sessionId == getIstDateString() + '_' + request.resource.data.sessionType &&
+          recordId == request.resource.data.sessionId + '_' + getStudentMapping().studentId &&
+          request.resource.data.recordId == recordId &&
+          request.resource.data.status in ['PRESENT', 'ABSENT'] &&
+          request.resource.data.markedAt == request.time &&
+          !exists(/databases/$(database)/documents/hostels/$(hostelId)/attendanceRecords/$(recordId)) &&
+          exists(/databases/$(database)/documents/hostels/$(hostelId)/attendanceSchedule/config) &&
+          getSchedule(hostelId).isConfigured == true &&
+          (
+            (request.resource.data.sessionType == 'MORNING' &&
+              isTimeInWindow(getIstCurrentMinutes(), getSchedule(hostelId).morningStart, getSchedule(hostelId).morningEnd)) ||
+            (request.resource.data.sessionType == 'EVENING' &&
+              isTimeInWindow(getIstCurrentMinutes(), getSchedule(hostelId).eveningStart, getSchedule(hostelId).eveningEnd))
+          )
+        );
+
+        allow update: if isValidWardenAttendanceWrite(hostelId, recordId);
+        allow delete: if isHostelWarden(hostelId);
+      }
+
+      // Support Reports
+      match /supportReports/{reportId} {
+        allow read: if isHostelWarden(hostelId) || (resource != null && isSelfStudent(hostelId, resource.data.studentId));
+        allow create: if isActiveStudentOfHostel(hostelId) &&
+          request.resource.data.studentId == getStudentMapping().studentId &&
+          request.resource.data.studentUid == request.auth.uid &&
+          request.resource.data.hostelId == hostelId &&
+          request.resource.data.status == 'OPEN' &&
+          request.resource.data.createdAt == request.time &&
+          (!('description' in request.resource.data) || request.resource.data.description is string) &&
+          (!('category' in request.resource.data) || request.resource.data.category is string);
+        allow update, delete: if isHostelWarden(hostelId);
+      }
+
+      // App & Hostel Feedback
+      match /feedback/{feedbackId} {
+        allow read: if isHostelWarden(hostelId) || (resource != null && isSelfStudent(hostelId, resource.data.studentId));
+        allow create: if isActiveStudentOfHostel(hostelId) &&
+          request.resource.data.studentId == getStudentMapping().studentId &&
+          request.resource.data.studentUid == request.auth.uid &&
+          request.resource.data.hostelId == hostelId &&
+          request.resource.data.rating is int &&
+          request.resource.data.rating >= 1 &&
+          request.resource.data.rating <= 5 &&
+          request.resource.data.createdAt == request.time &&
+          (!('message' in request.resource.data) || request.resource.data.message is string);
+        allow update, delete: if isHostelWarden(hostelId);
+      }
+    }
+
+    // ===== Collection Group Rules (Default-Deny for Clients) =====
+    match /{path=**}/activationKeys/{keyId} {
+      allow read, write: if false;
+    }
+
+    match /{path=**}/students/{studentId} {
+      allow read, write: if false;
+    }
+  }
+}

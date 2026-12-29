@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "907201138567",
+    "project_id": "veda-hostel-33268",
+    "storage_bucket": "veda-hostel-33268.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:907201138567:android:9129ef9618000489604d22",
+        "android_client_info": {
+          "package_name": "com.devesh.vedahostelwarden"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAep5AQ5_ezPnA8zpWQQw75I3TC2hkdQC8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:907201138567:android:5593b2da66b0e0a9604d22",
+        "android_client_info": {
+          "package_name": "com.veda.vedahostelstudent"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAep5AQ5_ezPnA8zpWQQw75I3TC2hkdQC8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

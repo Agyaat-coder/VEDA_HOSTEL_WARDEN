@@ -3,30 +3,35 @@ package com.devesh.vedahostelwarden.viewmodel
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.devesh.vedahostelwarden.data.datasource.LocalMockDataSource
 import com.devesh.vedahostelwarden.data.model.*
 import com.devesh.vedahostelwarden.data.repository.*
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.io.File
 
 class AuthViewModel(
-    private val authRepo: AuthRepository = LocalMockDataSource
+    private val authRepo: AuthRepository = FirebaseAuthRepository
 ) : ViewModel() {
     val currentWarden: StateFlow<Warden?> = authRepo.currentWarden
     val isAuthenticated: StateFlow<Boolean> = authRepo.isAuthenticated
+    val sessionState: StateFlow<AuthSessionState> = authRepo.sessionState
+
+    private val _isInitializingSession = MutableStateFlow(false)
+    val isInitializingSession: StateFlow<Boolean> = _isInitializingSession.asStateFlow()
 
     private val _isAuthenticating = MutableStateFlow(false)
     val isAuthenticating: StateFlow<Boolean> = _isAuthenticating.asStateFlow()
 
-    fun initSession(context: Context) {
+    fun initSession(context: Context, forceRetry: Boolean = false) {
+        if (_isInitializingSession.value) return
+        if (!forceRetry && sessionState.value is AuthSessionState.AuthenticatedWithHostel) return
+        _isInitializingSession.value = true
         viewModelScope.launch {
-            authRepo.initSession(context)
+            try {
+                authRepo.initSession(context)
+            } finally {
+                _isInitializingSession.value = false
+            }
         }
     }
 
@@ -37,7 +42,59 @@ class AuthViewModel(
             val result = authRepo.login(context, email, pass)
             _isAuthenticating.value = false
             result.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Invalid email or password.") }
+                .onFailure { err ->
+                    if (err !is FirebaseAuthRepository.MissingWardenProfileException) {
+                        onError(err.message ?: "Invalid email or password.")
+                    }
+                }
+        }
+    }
+
+    fun completeWardenProfile(
+        context: Context,
+        name: String,
+        phone: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (_isAuthenticating.value) return
+        _isAuthenticating.value = true
+        viewModelScope.launch {
+            val result = FirebaseAuthRepository.completeWardenProfile(context, name, phone)
+            _isAuthenticating.value = false
+            result.onSuccess { onSuccess() }
+                .onFailure { onError(it.message ?: "Failed to initialize warden profile.") }
+        }
+    }
+
+    fun register(
+        context: Context,
+        name: String,
+        email: String,
+        phone: String,
+        pass: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (_isAuthenticating.value) return
+        _isAuthenticating.value = true
+        viewModelScope.launch {
+            val result = authRepo.register(context, name, email, phone, pass)
+            _isAuthenticating.value = false
+            result.onSuccess { onSuccess() }
+                .onFailure { onError(it.message ?: "Registration failed.") }
+        }
+    }
+
+    fun sendPasswordResetEmail(
+        email: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val result = FirebaseAuthRepository.sendPasswordResetEmail(email)
+            result.onSuccess { onSuccess() }
+                .onFailure { onError(it.message ?: "Failed to send password reset email.") }
         }
     }
 
@@ -50,45 +107,54 @@ class AuthViewModel(
 }
 
 class DashboardViewModel(
-    authRepo: AuthRepository = LocalMockDataSource,
-    studentRepo: StudentRepository = LocalMockDataSource,
-    hostelRepo: HostelRepository = LocalMockDataSource,
-    attendanceRepo: AttendanceRepository = LocalMockDataSource,
-    noticeRepo: NoticeRepository = LocalMockDataSource
+    authRepo: AuthRepository = FirebaseAuthRepository,
+    studentRepo: StudentRepository = RepositoryProvider.studentRepository,
+    hostelRepo: HostelRepository = RepositoryProvider.hostelRepository,
+    attendanceRepo: AttendanceRepository = RepositoryProvider.attendanceRepository,
+    noticeRepo: NoticeRepository = RepositoryProvider.noticeRepository
 ) : ViewModel() {
 
     val warden: StateFlow<Warden?> = authRepo.currentWarden
     val hostel: StateFlow<Hostel?> = hostelRepo.hostel
-
-    val studentsCount: StateFlow<Int> = combine(hostelRepo.hostel, studentRepo.students) { h, sList ->
-        if (h == null) 0 else sList.size
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
-
-    val pendingCount: StateFlow<Int> = combine(hostelRepo.hostel, studentRepo.students) { h, sList ->
-        if (h == null) 0 else sList.count { it.activationStatus == ActivationStatus.PENDING_ACTIVATION }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
-
-    val activeSessionsCount: StateFlow<Int> = combine(hostelRepo.hostel, attendanceRepo.activeSession) { h, sess ->
-        if (h == null || sess == null) 0 else 1
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
-
-    val noticesCount: StateFlow<Int> = combine(hostelRepo.hostel, noticeRepo.notices) { h, nList ->
-        if (h == null) 0 else nList.size
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
-
-    val roomsCount: StateFlow<Int> = combine(hostelRepo.hostel, hostelRepo.rooms) { h, rList ->
-        if (h == null) 0 else rList.size
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
-
+    val students: StateFlow<List<Student>> = studentRepo.students
+    val sessions: StateFlow<List<AttendanceSession>> = attendanceRepo.sessions
     val activeSession: StateFlow<AttendanceSession?> = attendanceRepo.activeSession
+    val currentRecords: StateFlow<List<AttendanceRecord>> = attendanceRepo.currentRecords
+    val notices: StateFlow<List<Notice>> = noticeRepo.notices
+    val contacts: StateFlow<List<HostelContact>> = hostelRepo.contacts
+    val messMenu: StateFlow<List<MessMenu>> = RepositoryProvider.hostelRepository.messMenu
+
+    val totalStudentsCount: StateFlow<Int> = students.map { it.size }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    val activatedStudentsCount: StateFlow<Int> = students.map { list ->
+        list.count { it.activationStatus == ActivationStatus.ACTIVE || it.activated }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    val pendingStudentsCount: StateFlow<Int> = students.map { list ->
+        list.count { it.activationStatus == ActivationStatus.PENDING_ACTIVATION && !it.activated }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    val studentsCount: StateFlow<Int> = totalStudentsCount
+    val pendingCount: StateFlow<Int> = pendingStudentsCount
+
+    val activeSessionsCount: StateFlow<Int> = activeSession.map { if (it != null) 1 else 0 }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    val noticesCount: StateFlow<Int> = notices.map { it.size }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    val roomsCount: StateFlow<Int> = hostelRepo.rooms.map { it.size }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 }
 
 class StudentViewModel(
-    private val studentRepo: StudentRepository = LocalMockDataSource,
-    private val hostelRepo: HostelRepository = LocalMockDataSource
+    private val studentRepo: StudentRepository = RepositoryProvider.studentRepository,
+    private val hostelRepo: HostelRepository = RepositoryProvider.hostelRepository
 ) : ViewModel() {
 
     val students: StateFlow<List<Student>> = studentRepo.students
+    val isStudentsLoading: StateFlow<Boolean> = RepositoryProvider.studentRepository.isStudentsLoading
     val rooms: StateFlow<List<Room>> = hostelRepo.rooms
 
     fun getStudentById(studentId: String): Student? = studentRepo.getStudentById(studentId)
@@ -126,22 +192,95 @@ class StudentViewModel(
         }
     }
 
-    fun simulateActivation(studentId: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
+    fun setStudentActiveStatus(studentId: String, active: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit) {
         viewModelScope.launch {
-            val res = studentRepo.simulateStudentActivation(studentId)
+            val res = if (studentRepo is LocalFirstStudentRepository) {
+                studentRepo.setStudentActiveStatus(studentId, active)
+            } else {
+                Result.failure(Exception("Status update is unavailable."))
+            }
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Activation simulation failed") }
+                .onFailure { onError(it.message ?: "Failed to update student status") }
+        }
+    }
+
+    fun assignStudentToRoom(
+        studentId: String,
+        roomNumber: String,
+        floor: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val res = studentRepo.assignStudentToRoom(studentId, roomNumber, floor)
+            res.onSuccess { onSuccess() }
+                .onFailure { onError(it.message ?: "Failed to assign room") }
+        }
+    }
+
+    fun moveStudent(
+        studentId: String,
+        newRoomNumber: String,
+        newFloor: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val res = studentRepo.moveStudent(studentId, newRoomNumber, newFloor)
+            res.onSuccess { onSuccess() }
+                .onFailure { onError(it.message ?: "Failed to move student") }
+        }
+    }
+
+    fun removeStudentFromRoom(
+        studentId: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val res = studentRepo.removeStudentFromRoom(studentId)
+            res.onSuccess { onSuccess() }
+                .onFailure { onError(it.message ?: "Failed to remove student from room") }
         }
     }
 }
 
 class AttendanceViewModel(
-    private val attendanceRepo: AttendanceRepository = LocalMockDataSource
+    private val attendanceRepo: AttendanceRepository = RepositoryProvider.attendanceRepository,
+    private val studentRepo: StudentRepository = RepositoryProvider.studentRepository
 ) : ViewModel() {
 
     val sessions: StateFlow<List<AttendanceSession>> = attendanceRepo.sessions
     val activeSession: StateFlow<AttendanceSession?> = attendanceRepo.activeSession
     val currentRecords: StateFlow<List<AttendanceRecord>> = attendanceRepo.currentRecords
+    val schedule: StateFlow<AttendanceSchedule?> = attendanceRepo.schedule
+    val students: StateFlow<List<Student>> = studentRepo.students
+
+    fun getAttendanceRowsForSession(
+        sessionId: String,
+        studentsList: List<Student>,
+        recordsList: List<AttendanceRecord>
+    ): List<AttendanceRowItem> {
+        val recordMap = recordsList.filter { it.sessionId == sessionId }.associateBy { it.studentId }
+        return studentsList.map { student ->
+            val record = recordMap[student.studentId]
+            val status = record?.status ?: AttendanceStatus.NOT_MARKED
+            val isPresent = status == AttendanceStatus.PRESENT
+            AttendanceRowItem(
+                studentId = student.studentId,
+                fullName = student.fullName,
+                rollNumber = student.rollNumber,
+                roomNumber = record?.roomNumber?.ifBlank { student.roomNumber } ?: student.roomNumber,
+                floor = student.floor,
+                isPresent = isPresent,
+                markedAtText = when (status) {
+                    AttendanceStatus.PRESENT -> "Present"
+                    AttendanceStatus.ABSENT -> "Absent"
+                    AttendanceStatus.NOT_MARKED -> null
+                }
+            )
+        }
+    }
 
     fun createSession(
         sessionType: SessionType,
@@ -182,15 +321,50 @@ class AttendanceViewModel(
                 .onFailure { onError(it.message ?: "Failed to close session") }
         }
     }
+
+    fun generateMonthlyRegister(
+        context: Context,
+        hostelId: String,
+        hostelName: String,
+        year: Int,
+        month: Int,
+        onSuccess: (File) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val studentsList = studentRepo.students.value
+                val recordsList = attendanceRepo.currentRecords.value
+
+                val file = com.devesh.vedahostelwarden.data.util.AttendancePdfGenerator.generateMonthlyRegister(
+                    context = context,
+                    hostelName = hostelName,
+                    year = year,
+                    month = month,
+                    students = studentsList,
+                    records = recordsList
+                )
+                onSuccess(file)
+            } catch (e: Exception) {
+                onError(e.message ?: "Failed to generate monthly register")
+            }
+        }
+    }
 }
 
 class HostelViewModel(
-    private val hostelRepo: HostelRepository = LocalMockDataSource
+    private val hostelRepo: HostelRepository = RepositoryProvider.hostelRepository
 ) : ViewModel() {
 
     val hostel: StateFlow<Hostel?> = hostelRepo.hostel
     val rooms: StateFlow<List<Room>> = hostelRepo.rooms
     val contacts: StateFlow<List<HostelContact>> = hostelRepo.contacts
+
+    fun loadHostelForWarden(context: Context, hostelId: String) {
+        viewModelScope.launch {
+            hostelRepo.loadHostelForWarden(context, hostelId)
+        }
+    }
 
     fun createHostel(
         context: Context,
@@ -232,10 +406,79 @@ class HostelViewModel(
         }
     }
 
+    fun addRoom(
+        roomNumber: String,
+        floor: String,
+        capacity: Int,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val res = hostelRepo.addRoom(roomNumber, floor, capacity)
+            res.onSuccess { onSuccess() }
+                .onFailure { onError(it.message ?: "Failed to add room") }
+        }
+    }
+
+    fun updateRoom(
+        roomId: String,
+        oldRoomNumber: String,
+        newRoomNumber: String,
+        newFloor: String,
+        newCapacity: Int,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val res = hostelRepo.updateRoom(roomId, oldRoomNumber, newRoomNumber, newFloor, newCapacity)
+            res.onSuccess { onSuccess() }
+                .onFailure { onError(it.message ?: "Failed to update room") }
+        }
+    }
+
+    fun deleteRoom(
+        roomId: String,
+        roomNumber: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val res = hostelRepo.deleteRoom(roomId, roomNumber)
+            res.onSuccess { onSuccess() }
+                .onFailure { onError(it.message ?: "Failed to delete room") }
+        }
+    }
+
     fun addContact(name: String, role: String, phone: String, isEmergency: Boolean, onSuccess: () -> Unit) {
         viewModelScope.launch {
             hostelRepo.addContact(name, role, phone, isEmergency)
             onSuccess()
+        }
+    }
+
+    fun addContactWithDetails(
+        name: String,
+        role: String,
+        department: String = "",
+        phone: String,
+        email: String = "",
+        isEmergency: Boolean = false,
+        isActive: Boolean = true,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val res = hostelRepo.addContactWithDetails(
+                name = name,
+                role = role,
+                department = department,
+                phone = phone,
+                email = email,
+                isEmergency = isEmergency,
+                isActive = isActive
+            )
+            res.onSuccess { onSuccess() }
+                .onFailure { onError(it.message ?: "Failed to add contact") }
         }
     }
 
@@ -254,7 +497,7 @@ class HostelViewModel(
 }
 
 class NoticeViewModel(
-    private val noticeRepo: NoticeRepository = LocalMockDataSource
+    private val noticeRepo: NoticeRepository = RepositoryProvider.noticeRepository
 ) : ViewModel() {
 
     val notices: StateFlow<List<Notice>> = noticeRepo.notices
@@ -262,16 +505,38 @@ class NoticeViewModel(
     fun createNotice(
         title: String,
         message: String,
-        targetAudience: TargetAudience,
-        targetDetail: String,
-        scheduleTime: String,
+        category: String = "General",
+        targetAudience: TargetAudience = TargetAudience.ALL_STUDENTS,
+        targetDetail: String = "All Students",
+        isPublished: Boolean = true,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
         viewModelScope.launch {
-            val res = noticeRepo.createNotice(title, message, targetAudience, targetDetail, scheduleTime)
+            val res = noticeRepo.createNotice(
+                title = title,
+                message = message,
+                category = category,
+                targetAudience = targetAudience,
+                targetDetail = targetDetail,
+                scheduleTime = "Send Now",
+                isPublished = isPublished
+            )
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to create notice") }
+                .onFailure { onError(it.message ?: "Failed to publish notice") }
+        }
+    }
+
+    fun togglePublishNotice(
+        noticeId: String,
+        publish: Boolean,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val res = noticeRepo.togglePublishNotice(noticeId, publish)
+            res.onSuccess { onSuccess() }
+                .onFailure { onError(it.message ?: "Failed to update notice") }
         }
     }
 
@@ -283,32 +548,108 @@ class NoticeViewModel(
 }
 
 class MessMenuViewModel(
-    private val messRepo: MessRepository = LocalMockDataSource
+    private val messRepo: MessRepository = RepositoryProvider.hostelRepository
 ) : ViewModel() {
 
     val messMenu: StateFlow<List<MessMenu>> = messRepo.messMenu
 
-    fun updateMenuForDay(
+    fun saveDayMessMenu(
         dayOfWeek: String,
         breakfast: String,
         lunch: String,
-        snacks: String,
         dinner: String,
-        specialNote: String,
-        onSuccess: () -> Unit
+        specialNote: String = "",
+        isPublished: Boolean = true,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
     ) {
         viewModelScope.launch {
-            messRepo.updateMenuForDay(dayOfWeek, breakfast, lunch, snacks, dinner, specialNote)
-            onSuccess()
+            val res = messRepo.updateMenuForDay(
+                dayOfWeek = dayOfWeek,
+                breakfast = breakfast,
+                lunch = lunch,
+                snacks = "",
+                dinner = dinner,
+                specialNote = specialNote,
+                isPublished = isPublished
+            )
+            res.onSuccess { onSuccess() }
+                .onFailure { onError(it.message ?: "Failed to save mess menu.") }
+        }
+    }
+
+    fun togglePublishMessMenu(
+        menuId: String,
+        publish: Boolean,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val res = messRepo.togglePublishMessMenu(menuId, publish)
+            res.onSuccess { onSuccess() }
+                .onFailure { onError(it.message ?: "Failed to update mess menu") }
+        }
+    }
+
+    fun deleteMessMenu(
+        menuId: String,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val res = messRepo.deleteMessMenu(menuId)
+            res.onSuccess { onSuccess() }
+                .onFailure { onError(it.message ?: "Failed to delete mess menu") }
+        }
+    }
+}
+
+class SupportViewModel(
+    private val supportRepo: LocalFirstSupportRepository = RepositoryProvider.supportRepository,
+    private val studentRepo: StudentRepository = RepositoryProvider.studentRepository
+) : ViewModel() {
+
+    val reports: StateFlow<List<SupportReport>> = supportRepo.reportsFlow
+    val feedbackList: StateFlow<List<StudentFeedback>> = supportRepo.feedbackListFlow
+    val students: StateFlow<List<Student>> = studentRepo.students
+
+    fun getReportById(reportId: String): SupportReport? {
+        return reports.value.find { it.reportId == reportId }
+    }
+
+    fun getStudentPhoneForReport(report: SupportReport): String {
+        if (report.studentPhone.isNotBlank()) return report.studentPhone
+        val student = students.value.find { it.studentId == report.studentId || it.studentUid == report.studentUid }
+        return student?.phone ?: ""
+    }
+
+    fun updateReportStatus(
+        reportId: String,
+        newStatus: String,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val res = supportRepo.updateReportStatus(reportId, newStatus)
+            res.onSuccess { onSuccess() }
+                .onFailure { onError(it.message ?: "Failed to update report status") }
         }
     }
 }
 
 class ProfileViewModel(
-    private val authRepo: AuthRepository = LocalMockDataSource,
-    private val hostelRepo: HostelRepository = LocalMockDataSource
+    private val authRepo: AuthRepository = FirebaseAuthRepository,
+    private val hostelRepo: HostelRepository = RepositoryProvider.hostelRepository
 ) : ViewModel() {
 
     val warden: StateFlow<Warden?> = authRepo.currentWarden
     val hostel: StateFlow<Hostel?> = hostelRepo.hostel
+
+    fun updateWardenProfile(name: String, phone: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        viewModelScope.launch {
+            val res = authRepo.updateWardenProfile(name, phone)
+            res.onSuccess { onSuccess() }
+                .onFailure { onError(it.message ?: "Failed to update profile") }
+        }
+    }
 }

@@ -2,9 +2,9 @@ package com.devesh.vedahostelwarden.ui.screens.notices
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -15,11 +15,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.devesh.vedahostelwarden.data.model.TargetAudience
 import com.devesh.vedahostelwarden.ui.components.*
 import com.devesh.vedahostelwarden.ui.theme.*
 import com.devesh.vedahostelwarden.viewmodel.NoticeViewModel
+
+val NOTICE_CATEGORIES = listOf("General", "Maintenance", "Mess", "Event", "Important")
 
 @Composable
 fun CreateNoticeScreen(
@@ -29,151 +30,203 @@ fun CreateNoticeScreen(
 ) {
     var title by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
-    var selectedAudience by remember { mutableStateOf(TargetAudience.ALL_STUDENTS) }
-    var targetDetail by remember { mutableStateOf("All Students") }
+    var selectedCategory by remember { mutableStateOf("General") }
+    var isPublished by remember { mutableStateOf(true) }
+
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             VedaTopBar(
                 title = "Create Notice",
-                subtitle = "Send announcements to students",
+                subtitle = "Publish announcement to hostel students",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )
         },
-        containerColor = VedaNavyBackground
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(16.dp)
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = VedaSpacing.screenPaddingHorizontal)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(VedaSpacing.sectionSpacing)
         ) {
-            VedaCard {
+            Spacer(modifier = Modifier.height(VedaSpacing.md))
+
+            VedaCard(backgroundColor = MaterialTheme.colorScheme.raisedSurface) {
+                VedaSectionHeader(title = "Notice Details")
+                Spacer(modifier = Modifier.height(VedaSpacing.md))
+
                 VedaTextField(
                     value = title,
-                    onValueChange = { title = it; errorMessage = null },
-                    label = "Notice Title",
+                    onValueChange = {
+                        title = it
+                        errorMessage = null
+                    },
+                    label = "Notice Title *",
                     placeholder = "e.g. Water Supply Maintenance",
-                    leadingIcon = Icons.Filled.Title
+                    leadingIcon = Icons.Filled.Title,
+                    readOnly = isSaving
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(VedaSpacing.md))
+
+                VedaSectionHeader(title = "Category")
+                Spacer(modifier = Modifier.height(VedaSpacing.xs))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    NOTICE_CATEGORIES.forEach { cat ->
+                        val isSelected = selectedCategory == cat
+                        Box(
+                            modifier = Modifier
+                                .clip(VedaShapes.small)
+                                .background(
+                                    if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                                )
+                                .clickable { selectedCategory = cat }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = cat,
+                                maxLines = 1,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(VedaSpacing.md))
 
                 VedaTextField(
                     value = message,
-                    onValueChange = { message = it; errorMessage = null },
-                    label = "Message Body",
-                    placeholder = "Enter full announcement text here...",
+                    onValueChange = {
+                        message = it
+                        errorMessage = null
+                    },
+                    label = "Announcement Body *",
+                    placeholder = "Enter full notice details here...",
                     singleLine = false,
-                    modifier = Modifier.heightIn(min = 120.dp)
+                    modifier = Modifier.heightIn(min = 120.dp),
+                    readOnly = isSaving
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(VedaSpacing.md))
 
-                Text(
-                    text = "TARGET AUDIENCE",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        color = VedaTextMuted,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
-                )
+                // Publish Option Row
+                VedaCard(
+                    onClick = { isPublished = !isPublished },
+                    backgroundColor = MaterialTheme.colorScheme.surface,
+                    shape = VedaShapes.medium,
+                    contentPadding = VedaSpacing.md
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = if (isPublished) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                                contentDescription = null,
+                                tint = if (isPublished) MaterialTheme.colorScheme.success else MaterialTheme.colorScheme.warning,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(VedaSpacing.sm))
+                            Column {
+                                Text(
+                                    text = if (isPublished) "Publish Immediately" else "Save as Draft (Unpublished)",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                )
+                                Text(
+                                    text = if (isPublished) "Students can view this notice now" else "Notice stays hidden from students until published",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                )
+                            }
+                        }
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AudienceOption(
-                        label = "All Students",
-                        isSelected = selectedAudience == TargetAudience.ALL_STUDENTS,
-                        onClick = {
-                            selectedAudience = TargetAudience.ALL_STUDENTS
-                            targetDetail = "All Students"
-                        }
-                    )
-                    AudienceOption(
-                        label = "Specific Hostel (Charak Chatras)",
-                        isSelected = selectedAudience == TargetAudience.SPECIFIC_HOSTEL,
-                        onClick = {
-                            selectedAudience = TargetAudience.SPECIFIC_HOSTEL
-                            targetDetail = "Charak Chatras"
-                        }
-                    )
-                    AudienceOption(
-                        label = "Specific Room (e.g. Room 101)",
-                        isSelected = selectedAudience == TargetAudience.SPECIFIC_ROOM,
-                        onClick = {
-                            selectedAudience = TargetAudience.SPECIFIC_ROOM
-                            targetDetail = "Room 101"
-                        }
-                    )
+                        Switch(
+                            checked = isPublished,
+                            onCheckedChange = { isPublished = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        )
+                    }
                 }
 
                 if (errorMessage != null) {
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(VedaSpacing.md))
                     Text(
                         text = errorMessage!!,
-                        color = VedaDangerRed,
+                        color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(VedaSpacing.xl))
 
                 VedaButton(
-                    text = "Publish Notice",
-                    icon = Icons.Filled.Send,
+                    text = if (isSaving) "Saving Notice..." else if (isPublished) "Publish Notice" else "Save as Draft",
+                    icon = if (isPublished) Icons.Filled.Send else Icons.Filled.Save,
+                    enabled = !isSaving,
+                    isLoading = isSaving,
                     onClick = {
-                        if (title.isBlank() || message.isBlank()) {
-                            errorMessage = "Please enter both title and message"
+                        val trimmedTitle = title.trim()
+                        val trimmedMsg = message.trim()
+
+                        if (trimmedTitle.isBlank() || trimmedMsg.isBlank()) {
+                            errorMessage = "Please enter both title and message (*)"
                         } else {
+                            isSaving = true
+                            errorMessage = null
                             noticeViewModel.createNotice(
-                                title = title,
-                                message = message,
-                                targetAudience = selectedAudience,
-                                targetDetail = targetDetail,
-                                scheduleTime = "Send Now",
-                                onSuccess = onNoticePublished,
-                                onError = { err -> errorMessage = err }
+                                title = trimmedTitle,
+                                message = trimmedMsg,
+                                category = selectedCategory,
+                                targetAudience = TargetAudience.ALL_STUDENTS,
+                                targetDetail = "All Students",
+                                isPublished = isPublished,
+                                onSuccess = {
+                                    isSaving = false
+                                    onNoticePublished()
+                                },
+                                onError = { err ->
+                                    isSaving = false
+                                    errorMessage = err
+                                }
                             )
                         }
                     }
                 )
             }
-        }
-    }
-}
 
-@Composable
-fun AudienceOption(
-    label: String,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (isSelected) VedaBluePrimary.copy(alpha = 0.2f) else VedaNavySurface)
-            .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RadioButton(
-            selected = isSelected,
-            onClick = onClick,
-            colors = RadioButtonDefaults.colors(selectedColor = VedaBluePrimary)
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                color = if (isSelected) VedaTextPrimary else VedaTextSecondary,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-            )
-        )
+            Spacer(modifier = Modifier.height(VedaSpacing.bottomListPadding))
+        }
     }
 }

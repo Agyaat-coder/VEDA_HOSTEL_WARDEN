@@ -14,13 +14,13 @@ object LocalMockDataSource : AuthRepository, StudentRepository, HostelRepository
 
     // --- MOCK WARDEN & AUTH ---
     private val defaultWarden = Warden(
-        wardenId = "WARDEN_101",
-        name = "Dr. S. Mishra",
-        role = "Chief Hostel Warden",
-        email = "warden@veda.edu.in",
-        phone = "+91 98765 43210",
+        uid = "WARDEN_101",
+        name = "Aman Yadav",
+        role = "CSE A",
+        email = "amanyadv.cse@gmail.com",
+        phone = "+91 9137506601",
         hostelId = "HOSTEL_CHARAK",
-        hostelName = "Charak Chatras"
+        hostelName = "Charak Chatravas"
     )
 
     private val _currentWarden = MutableStateFlow<Warden?>(null)
@@ -29,16 +29,26 @@ object LocalMockDataSource : AuthRepository, StudentRepository, HostelRepository
     private val _isAuthenticated = MutableStateFlow(false)
     override val isAuthenticated: StateFlow<Boolean> = _isAuthenticated.asStateFlow()
 
+    private val _sessionState = MutableStateFlow<AuthSessionState>(AuthSessionState.SignedOut)
+    override val sessionState: StateFlow<AuthSessionState> = _sessionState.asStateFlow()
+
     override suspend fun initSession(context: Context) {
         val prefs = UserPreferencesRepository(context)
         val isLoggedIn = prefs.isLoggedIn()
         if (isLoggedIn) {
             val email = prefs.getLoggedInEmail() ?: "warden@veda.edu.in"
-            _currentWarden.value = defaultWarden.copy(email = email)
+            val warden = defaultWarden.copy(email = email)
+            _currentWarden.value = warden
             _isAuthenticated.value = true
+            _sessionState.value = if (warden.hostelId.isNullOrBlank()) {
+                AuthSessionState.NeedsHostelSetup
+            } else {
+                AuthSessionState.AuthenticatedWithHostel
+            }
         } else {
             _currentWarden.value = null
             _isAuthenticated.value = false
+            _sessionState.value = AuthSessionState.SignedOut
         }
     }
 
@@ -56,6 +66,11 @@ object LocalMockDataSource : AuthRepository, StudentRepository, HostelRepository
         val warden = defaultWarden.copy(email = email)
         _currentWarden.value = warden
         _isAuthenticated.value = true
+        _sessionState.value = if (warden.hostelId.isNullOrBlank()) {
+            AuthSessionState.NeedsHostelSetup
+        } else {
+            AuthSessionState.AuthenticatedWithHostel
+        }
 
         val prefs = UserPreferencesRepository(context)
         prefs.saveUserSession(email, _hostel.value?.hostelId)
@@ -63,9 +78,41 @@ object LocalMockDataSource : AuthRepository, StudentRepository, HostelRepository
         return Result.success(warden)
     }
 
+    override suspend fun register(
+        context: Context,
+        name: String,
+        email: String,
+        phone: String,
+        pass: String
+    ): Result<Warden> {
+        val warden = Warden(
+            uid = "WARDEN_${System.currentTimeMillis()}",
+            name = name,
+            role = "Hostel Warden",
+            email = email,
+            phone = phone,
+            hostelId = null,
+            hostelName = ""
+        )
+        _currentWarden.value = warden
+        _isAuthenticated.value = true
+        _sessionState.value = AuthSessionState.NeedsHostelSetup
+
+        val prefs = UserPreferencesRepository(context)
+        prefs.saveUserSession(email, null)
+
+        return Result.success(warden)
+    }
+
+    override suspend fun updateWardenProfile(name: String, phone: String): Result<Unit> {
+        _currentWarden.value = _currentWarden.value?.copy(name = name, phone = phone)
+        return Result.success(Unit)
+    }
+
     override suspend fun logout(context: Context) {
         _isAuthenticated.value = false
         _currentWarden.value = null
+        _sessionState.value = AuthSessionState.SignedOut
         val prefs = UserPreferencesRepository(context)
         prefs.clearUserSession()
     }
@@ -74,19 +121,19 @@ object LocalMockDataSource : AuthRepository, StudentRepository, HostelRepository
     private val defaultHostel = Hostel(
         hostelId = "HOSTEL_CHARAK",
         name = "Charak Chatras",
-        location = "North Campus, Block A",
-        address = "Sector 14, University Road",
-        city = "New Delhi",
-        state = "Delhi",
-        pinCode = "110001",
-        description = "Official campus hostel for senior students.",
+        location = "University Campus",
+        address = "Jaunpur",
+        city = "Jaunpur",
+        state = "Uttar Pradesh",
+        pinCode = "222003",
+        description = "Official campus hostel for  students.",
         wardenId = "WARDEN_101",
-        wardenName = "Dr. S. Mishra",
+        wardenName = "Aman Yadav",
         totalStudents = 128,
-        totalRooms = 60,
+        totalRooms = 69,
         totalFloors = 4,
-        occupancyPercentage = 92,
-        createdAt = "01 Sep 2026",
+        occupancyPercentage = 69,
+        createdAt = "24 Dec 2026",
         isActive = true
     )
 
@@ -180,6 +227,7 @@ object LocalMockDataSource : AuthRepository, StudentRepository, HostelRepository
         _hostel.value = newHostel
         _rooms.value = generatedRooms
         _currentWarden.value = _currentWarden.value?.copy(hostelId = newHostelId, hostelName = name)
+        _sessionState.value = AuthSessionState.AuthenticatedWithHostel
 
         UserPreferencesRepository(context).updateAssignedHostelId(newHostelId)
         updateHostelStats()
@@ -215,6 +263,69 @@ object LocalMockDataSource : AuthRepository, StudentRepository, HostelRepository
         return Result.success(Unit)
     }
 
+    override suspend fun loadHostelForWarden(context: Context, hostelId: String): Result<Hostel> {
+        val current = _hostel.value
+        return if (current != null && current.hostelId == hostelId) {
+            Result.success(current)
+        } else {
+            val h = defaultHostel.copy(hostelId = hostelId)
+            _hostel.value = h
+            Result.success(h)
+        }
+    }
+
+    override suspend fun addRoom(roomNumber: String, floor: String, capacity: Int): Result<Unit> {
+        val hostelId = _hostel.value?.hostelId ?: "HOSTEL_DEFAULT"
+        val norm = com.devesh.vedahostelwarden.data.util.RoomUtils.normalizeRoomNumber(roomNumber)
+        if (_rooms.value.any { com.devesh.vedahostelwarden.data.util.RoomUtils.normalizeRoomNumber(it.roomNumber) == norm }) {
+            return Result.failure(Exception("Room '${com.devesh.vedahostelwarden.data.util.RoomUtils.formatRoomNumber(roomNumber)}' already exists."))
+        }
+        val formattedNumber = com.devesh.vedahostelwarden.data.util.RoomUtils.formatRoomNumber(roomNumber)
+        val newRoom = Room("ROOM_$norm", hostelId, formattedNumber, floor, capacity, 0)
+        _rooms.value = _rooms.value + newRoom
+        return Result.success(Unit)
+    }
+
+    override suspend fun updateRoom(
+        roomId: String,
+        oldRoomNumber: String,
+        newRoomNumber: String,
+        newFloor: String,
+        newCapacity: Int
+    ): Result<Unit> {
+        val oldNorm = com.devesh.vedahostelwarden.data.util.RoomUtils.normalizeRoomNumber(oldRoomNumber)
+        val newNorm = com.devesh.vedahostelwarden.data.util.RoomUtils.normalizeRoomNumber(newRoomNumber)
+        if (oldNorm != newNorm && _rooms.value.any { com.devesh.vedahostelwarden.data.util.RoomUtils.normalizeRoomNumber(it.roomNumber) == newNorm }) {
+            return Result.failure(Exception("Room '${com.devesh.vedahostelwarden.data.util.RoomUtils.formatRoomNumber(newRoomNumber)}' already exists."))
+        }
+        val currentOccupied = _students.value.count { com.devesh.vedahostelwarden.data.util.RoomUtils.normalizeRoomNumber(it.roomNumber) == oldNorm }
+        if (newCapacity < currentOccupied) {
+            return Result.failure(Exception("Cannot reduce capacity below current occupied count ($currentOccupied)."))
+        }
+        val formattedNumber = com.devesh.vedahostelwarden.data.util.RoomUtils.formatRoomNumber(newRoomNumber)
+        _rooms.value = _rooms.value.map {
+            if (it.roomId == roomId || com.devesh.vedahostelwarden.data.util.RoomUtils.normalizeRoomNumber(it.roomNumber) == oldNorm) {
+                it.copy(roomNumber = formattedNumber, floor = newFloor, capacity = newCapacity)
+            } else it
+        }
+        _students.value = _students.value.map {
+            if (com.devesh.vedahostelwarden.data.util.RoomUtils.normalizeRoomNumber(it.roomNumber) == oldNorm) {
+                it.copy(roomNumber = formattedNumber, floor = newFloor)
+            } else it
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun deleteRoom(roomId: String, roomNumber: String): Result<Unit> {
+        val norm = com.devesh.vedahostelwarden.data.util.RoomUtils.normalizeRoomNumber(roomNumber)
+        val currentOccupied = _students.value.count { com.devesh.vedahostelwarden.data.util.RoomUtils.normalizeRoomNumber(it.roomNumber) == norm }
+        if (currentOccupied > 0) {
+            return Result.failure(Exception("Cannot delete room '$roomNumber' because it currently has $currentOccupied student(s)."))
+        }
+        _rooms.value = _rooms.value.filter { it.roomId != roomId && com.devesh.vedahostelwarden.data.util.RoomUtils.normalizeRoomNumber(it.roomNumber) != norm }
+        return Result.success(Unit)
+    }
+
     // --- CONTACTS ---
     private val _contacts = MutableStateFlow(
         listOf(
@@ -227,6 +338,21 @@ object LocalMockDataSource : AuthRepository, StudentRepository, HostelRepository
     override val contacts: StateFlow<List<HostelContact>> = _contacts.asStateFlow()
 
     override suspend fun addContact(name: String, role: String, phone: String, isEmergency: Boolean): Result<Unit> {
+        val hostelId = _hostel.value?.hostelId ?: "HOSTEL_DEFAULT"
+        val newContact = HostelContact("C_${System.currentTimeMillis()}", hostelId, name, role, phone, isEmergency)
+        _contacts.value = _contacts.value + newContact
+        return Result.success(Unit)
+    }
+
+    override suspend fun addContactWithDetails(
+        name: String,
+        role: String,
+        department: String,
+        phone: String,
+        email: String,
+        isEmergency: Boolean,
+        isActive: Boolean
+    ): Result<Unit> {
         val hostelId = _hostel.value?.hostelId ?: "HOSTEL_DEFAULT"
         val newContact = HostelContact("C_${System.currentTimeMillis()}", hostelId, name, role, phone, isEmergency)
         _contacts.value = _contacts.value + newContact
@@ -261,6 +387,41 @@ object LocalMockDataSource : AuthRepository, StudentRepository, HostelRepository
     override val students: StateFlow<List<Student>> = _students.asStateFlow()
 
     override fun getStudentById(studentId: String): Student? = _students.value.find { it.studentId == studentId }
+
+    override suspend fun assignStudentToRoom(
+        studentId: String,
+        roomNumber: String,
+        floor: String
+    ): Result<Unit> {
+        if (getStudentById(studentId) == null) return Result.failure(Exception("Student not found."))
+        val norm = com.devesh.vedahostelwarden.data.util.RoomUtils.normalizeRoomNumber(roomNumber)
+        val room = _rooms.value.find { com.devesh.vedahostelwarden.data.util.RoomUtils.normalizeRoomNumber(it.roomNumber) == norm }
+            ?: return Result.failure(Exception("Room '$roomNumber' does not exist."))
+        val occupied = _students.value.count { com.devesh.vedahostelwarden.data.util.RoomUtils.normalizeRoomNumber(it.roomNumber) == norm }
+        if (occupied >= room.capacity) {
+            return Result.failure(Exception("Room '$roomNumber' is full (Capacity: ${room.capacity})."))
+        }
+        val formattedNumber = com.devesh.vedahostelwarden.data.util.RoomUtils.formatRoomNumber(roomNumber)
+        _students.value = _students.value.map {
+            if (it.studentId == studentId) it.copy(roomNumber = formattedNumber, floor = floor, roomId = "ROOM_$norm") else it
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun moveStudent(
+        studentId: String,
+        newRoomNumber: String,
+        newFloor: String
+    ): Result<Unit> {
+        return assignStudentToRoom(studentId, newRoomNumber, newFloor)
+    }
+
+    override suspend fun removeStudentFromRoom(studentId: String): Result<Unit> {
+        _students.value = _students.value.map {
+            if (it.studentId == studentId) it.copy(roomNumber = "", floor = "", roomId = "") else it
+        }
+        return Result.success(Unit)
+    }
 
     override suspend fun addStudent(
         fullName: String,
@@ -359,7 +520,7 @@ object LocalMockDataSource : AuthRepository, StudentRepository, HostelRepository
         startTime = "07:00 AM",
         endTime = "09:00 AM",
         status = SessionStatus.ACTIVE,
-        createdBy = "Dr. S. Mishra",
+        createdBy = "Aman Yadav",
         createdAt = getCurrentDateFormatted()
     )
 
@@ -390,6 +551,8 @@ object LocalMockDataSource : AuthRepository, StudentRepository, HostelRepository
     private val _currentRecords = MutableStateFlow(initialRecords)
     override val currentRecords: StateFlow<List<AttendanceRecord>> = _currentRecords.asStateFlow()
 
+    override val schedule: StateFlow<AttendanceSchedule?> = MutableStateFlow(null)
+
     override suspend fun createSession(
         sessionType: SessionType,
         date: String,
@@ -412,7 +575,7 @@ object LocalMockDataSource : AuthRepository, StudentRepository, HostelRepository
             startTime = startTime,
             endTime = endTime,
             status = SessionStatus.ACTIVE,
-            createdBy = _currentWarden.value?.name ?: "Dr. S. Mishra",
+            createdBy = _currentWarden.value?.name ?: "Aman Yadav",
             createdAt = getCurrentDateFormatted()
         )
 
@@ -470,18 +633,22 @@ object LocalMockDataSource : AuthRepository, StudentRepository, HostelRepository
     override suspend fun createNotice(
         title: String,
         message: String,
+        category: String,
         targetAudience: TargetAudience,
         targetDetail: String,
-        scheduleTime: String
+        scheduleTime: String,
+        isPublished: Boolean
     ): Result<Notice> {
         val newNotice = Notice(
             noticeId = "N_${System.currentTimeMillis()}",
             title = title,
             message = message,
+            category = category,
             targetAudience = targetAudience,
             targetDetail = targetDetail,
             scheduleTime = scheduleTime,
-            status = NoticeStatus.PUBLISHED,
+            status = if (isPublished) NoticeStatus.PUBLISHED else NoticeStatus.DRAFT,
+            isActive = isPublished,
             createdBy = _currentWarden.value?.name ?: "Dr. S. Mishra",
             createdAt = getCurrentDateFormatted()
         )
@@ -494,15 +661,24 @@ object LocalMockDataSource : AuthRepository, StudentRepository, HostelRepository
         return Result.success(Unit)
     }
 
+    override suspend fun togglePublishNotice(noticeId: String, publish: Boolean): Result<Unit> {
+        _notices.value = _notices.value.map {
+            if (it.noticeId == noticeId) {
+                it.copy(status = if (publish) NoticeStatus.PUBLISHED else NoticeStatus.DRAFT)
+            } else it
+        }
+        return Result.success(Unit)
+    }
+
     // --- MESS MENU ---
     private val initialMessMenu = listOf(
-        MessMenu("M1", "HOSTEL_CHARAK", "Monday", "Poha, Jalebi, Tea/Coffee", "Dal Tadka, Mix Veg, Rice, Roti, Salad", "Samosa, Tea", "Shahi Paneer, Rice, Roti, Gulab Jamun"),
-        MessMenu("M2", "HOSTEL_CHARAK", "Tuesday", "Aloo Paratha, Curd, Tea", "Rajma Chawal, Roti, Boondi Raita", "Veg Cutlet, Tea", "Aloo Gobi, Dal Fry, Rice, Roti"),
-        MessMenu("M3", "HOSTEL_CHARAK", "Wednesday", "Idli Sambhar, Coconut Chutney", "Kadi Pakoda, Rice, Roti, Papad", "Pav Bhaji, Tea", "Chole Masala, Bhature/Roti, Rice, Kheer"),
-        MessMenu("M4", "HOSTEL_CHARAK", "Thursday", "Puri Bhaji, Tea/Coffee", "Black Chana, Rice, Roti, Salad", "Bhel Puri, Tea", "Dal Makhani, Mix Veg, Rice, Roti"),
-        MessMenu("M5", "HOSTEL_CHARAK", "Friday", "Upma, Banana, Tea/Coffee", "Chole Puri, Rice, Pickle", "French Fries, Tea", "Paneer Butter Masala, Jeera Rice, Naan"),
-        MessMenu("M6", "HOSTEL_CHARAK", "Saturday", "Uttapam, Sambhar, Chutney", "Veg Biryani, Raita, Salan", "Bread Pakoda, Tea", "Egg Curry / Kadai Paneer, Rice, Roti"),
-        MessMenu("M7", "HOSTEL_CHARAK", "Sunday", "Masala Dosa, Sambhar, Tea", "Special Veg Thali / Chicken Curry", "Biscuits, Tea", "Palak Paneer, Dal Fry, Rice, Roti, Ice Cream")
+        MessMenu(dayOfWeek = "MONDAY", menuId = "MONDAY", hostelId = "HOSTEL_CHARAK", breakfast = "Poha, Jalebi, Tea", lunch = "Dal Tadka, Mix Veg, Rice, Roti", dinner = "Shahi Paneer, Rice, Roti"),
+        MessMenu(dayOfWeek = "TUESDAY", menuId = "TUESDAY", hostelId = "HOSTEL_CHARAK", breakfast = "Aloo Paratha, Curd, Tea", lunch = "Rajma Chawal, Roti", dinner = "Aloo Gobi, Dal Fry, Rice, Roti"),
+        MessMenu(dayOfWeek = "WEDNESDAY", menuId = "WEDNESDAY", hostelId = "HOSTEL_CHARAK", breakfast = "Idli Sambhar", lunch = "Kadi Pakoda, Rice, Roti", dinner = "Chole Masala, Bhature, Kheer"),
+        MessMenu(dayOfWeek = "THURSDAY", menuId = "THURSDAY", hostelId = "HOSTEL_CHARAK", breakfast = "Puri Bhaji, Tea", lunch = "Black Chana, Rice, Roti", dinner = "Dal Makhani, Mix Veg, Rice"),
+        MessMenu(dayOfWeek = "FRIDAY", menuId = "FRIDAY", hostelId = "HOSTEL_CHARAK", breakfast = "Upma, Banana, Tea", lunch = "Chole Puri, Rice", dinner = "Paneer Butter Masala, Jeera Rice"),
+        MessMenu(dayOfWeek = "SATURDAY", menuId = "SATURDAY", hostelId = "HOSTEL_CHARAK", breakfast = "Uttapam, Chutney", lunch = "Veg Biryani, Raita", dinner = "Kadai Paneer, Rice, Roti"),
+        MessMenu(dayOfWeek = "SUNDAY", menuId = "SUNDAY", hostelId = "HOSTEL_CHARAK", breakfast = "Masala Dosa, Sambhar", lunch = "Special Veg Thali", dinner = "Palak Paneer, Dal Fry, Ice Cream")
     )
 
     private val _messMenu = MutableStateFlow(initialMessMenu)
@@ -514,13 +690,28 @@ object LocalMockDataSource : AuthRepository, StudentRepository, HostelRepository
         lunch: String,
         snacks: String,
         dinner: String,
-        specialNote: String
+        specialNote: String,
+        isPublished: Boolean
     ): Result<Unit> {
         _messMenu.value = _messMenu.value.map {
             if (it.dayOfWeek.equals(dayOfWeek, ignoreCase = true)) {
-                it.copy(breakfast = breakfast, lunch = lunch, snacks = snacks, dinner = dinner, specialNote = specialNote)
+                it.copy(breakfast = breakfast, lunch = lunch, dinner = dinner, specialNote = specialNote, isPublished = isPublished)
             } else it
         }
+        return Result.success(Unit)
+    }
+
+    override suspend fun togglePublishMessMenu(menuId: String, publish: Boolean): Result<Unit> {
+        _messMenu.value = _messMenu.value.map {
+            if (it.menuId == menuId || it.dayOfWeek.equals(menuId, ignoreCase = true)) {
+                it.copy(isPublished = publish)
+            } else it
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun deleteMessMenu(menuId: String): Result<Unit> {
+        _messMenu.value = _messMenu.value.filter { it.menuId != menuId && !it.dayOfWeek.equals(menuId, ignoreCase = true) }
         return Result.success(Unit)
     }
 

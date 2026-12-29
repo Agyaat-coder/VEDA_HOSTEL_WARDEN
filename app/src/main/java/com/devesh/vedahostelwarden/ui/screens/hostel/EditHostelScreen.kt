@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.devesh.vedahostelwarden.ui.components.*
 import com.devesh.vedahostelwarden.ui.theme.*
 import com.devesh.vedahostelwarden.viewmodel.HostelViewModel
@@ -34,116 +33,150 @@ fun EditHostelScreen(
 
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var successMessage by remember { mutableStateOf<String?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             VedaTopBar(
                 title = "Edit Hostel Details",
-                subtitle = currentHostel?.name ?: "Hostel Details",
+                subtitle = currentHostel?.name ?: "Hostel Overview",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )
         },
-        containerColor = VedaNavyBackground
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(16.dp)
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = VedaSpacing.screenPaddingHorizontal)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(VedaSpacing.sectionSpacing)
         ) {
-            VedaCard {
+            Spacer(modifier = Modifier.height(VedaSpacing.md))
+
+            VedaCard(backgroundColor = MaterialTheme.colorScheme.raisedSurface) {
+                VedaSectionHeader(title = "Hostel Identity & Location")
+                Spacer(modifier = Modifier.height(VedaSpacing.md))
+
                 VedaTextField(
                     value = name,
-                    onValueChange = { name = it; errorMessage = null },
-                    label = "Hostel Name",
+                    onValueChange = { name = it; errorMessage = null; successMessage = null },
+                    label = "Hostel Name *",
                     placeholder = "e.g. Charak Chatras",
-                    leadingIcon = Icons.Filled.Domain
+                    leadingIcon = Icons.Filled.Domain,
+                    readOnly = isSaving
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(VedaSpacing.sm))
 
                 VedaTextField(
                     value = location,
-                    onValueChange = { location = it },
+                    onValueChange = { location = it; errorMessage = null; successMessage = null },
                     label = "Campus Location",
                     placeholder = "e.g. North Campus, Block A",
-                    leadingIcon = Icons.Filled.Place
+                    leadingIcon = Icons.Filled.Place,
+                    readOnly = isSaving
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(VedaSpacing.sm))
 
                 VedaTextField(
                     value = address,
-                    onValueChange = { address = it },
+                    onValueChange = { address = it; errorMessage = null; successMessage = null },
                     label = "Street Address",
                     placeholder = "e.g. Sector 14, University Road",
-                    leadingIcon = Icons.Filled.Home
+                    leadingIcon = Icons.Filled.Home,
+                    readOnly = isSaving
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(VedaSpacing.sm))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(VedaSpacing.sm)
                 ) {
                     VedaTextField(
                         modifier = Modifier.weight(1f),
                         value = city,
-                        onValueChange = { city = it },
+                        onValueChange = { city = it; errorMessage = null; successMessage = null },
                         label = "City",
-                        placeholder = "e.g. New Delhi"
+                        placeholder = "e.g. New Delhi",
+                        readOnly = isSaving
                     )
                     VedaTextField(
                         modifier = Modifier.weight(1f),
                         value = state,
-                        onValueChange = { state = it },
+                        onValueChange = { state = it; errorMessage = null; successMessage = null },
                         label = "State",
-                        placeholder = "e.g. Delhi"
+                        placeholder = "e.g. Delhi",
+                        readOnly = isSaving
                     )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(VedaSpacing.sm))
 
                 VedaTextField(
                     value = pinCode,
-                    onValueChange = { pinCode = it },
+                    onValueChange = { pinCode = it; errorMessage = null; successMessage = null },
                     label = "PIN Code",
-                    placeholder = "e.g. 110001"
+                    placeholder = "e.g. 110001",
+                    readOnly = isSaving
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(VedaSpacing.lg))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                Spacer(modifier = Modifier.height(VedaSpacing.lg))
+
+                VedaSectionHeader(title = "Guidelines & Description")
+                Spacer(modifier = Modifier.height(VedaSpacing.md))
 
                 VedaTextField(
                     value = description,
-                    onValueChange = { description = it },
+                    onValueChange = { description = it; errorMessage = null; successMessage = null },
                     label = "Description",
                     placeholder = "Hostel guidelines, description...",
                     singleLine = false,
-                    modifier = Modifier.heightIn(min = 80.dp)
+                    modifier = Modifier.heightIn(min = 80.dp),
+                    readOnly = isSaving
                 )
 
                 if (errorMessage != null) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(errorMessage!!, color = VedaDangerRed, style = MaterialTheme.typography.bodySmall)
+                    Spacer(modifier = Modifier.height(VedaSpacing.md))
+                    Text(
+                        text = errorMessage!!,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
 
                 if (successMessage != null) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(successMessage!!, color = VedaSuccessGreen, style = MaterialTheme.typography.bodySmall)
+                    Spacer(modifier = Modifier.height(VedaSpacing.md))
+                    Text(
+                        text = successMessage!!,
+                        color = MaterialTheme.colorScheme.success,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(VedaSpacing.xl))
 
                 VedaButton(
-                    text = "Save Changes",
+                    text = if (isSaving) "Saving Changes..." else "Save Changes",
                     icon = Icons.Filled.Save,
+                    enabled = !isSaving,
+                    isLoading = isSaving,
                     onClick = {
                         if (name.isBlank()) {
                             errorMessage = "Hostel name cannot be empty."
                         } else {
+                            isSaving = true
+                            errorMessage = null
+                            successMessage = null
                             hostelViewModel.updateHostel(
                                 context = context,
                                 name = name,
@@ -154,14 +187,20 @@ fun EditHostelScreen(
                                 pinCode = pinCode,
                                 description = description,
                                 onSuccess = {
+                                    isSaving = false
                                     successMessage = "Hostel details updated successfully!"
                                 },
-                                onError = { err -> errorMessage = err }
+                                onError = { err ->
+                                    isSaving = false
+                                    errorMessage = err
+                                }
                             )
                         }
                     }
                 )
             }
+
+            Spacer(modifier = Modifier.height(VedaSpacing.bottomListPadding))
         }
     }
 }

@@ -1,76 +1,445 @@
 package com.devesh.vedahostelwarden.ui.screens.more
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.devesh.vedahostelwarden.data.repository.ThemeMode
+import com.devesh.vedahostelwarden.data.repository.UserPreferencesRepository
 import com.devesh.vedahostelwarden.ui.components.*
 import com.devesh.vedahostelwarden.ui.theme.*
+import com.devesh.vedahostelwarden.viewmodel.AuthViewModel
+import com.devesh.vedahostelwarden.viewmodel.ProfileViewModel
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
-    onNavigateBack: () -> Unit
+    profileViewModel: ProfileViewModel,
+    authViewModel: AuthViewModel,
+    onNavigateToProfile: () -> Unit,
+    onNavigateToEditHostel: () -> Unit,
+    onNavigateToAttendanceSchedule: () -> Unit,
+    onNavigateToAbout: () -> Unit,
+    onNavigateBack: () -> Unit,
+    onLoggedOut: () -> Unit
 ) {
-    var attendanceAlerts by remember { mutableStateOf(true) }
-    var noticeAlerts by remember { mutableStateOf(true) }
-    var emergencyAlerts by remember { mutableStateOf(true) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val userPrefs = remember { UserPreferencesRepository(context.applicationContext) }
+    val currentThemeMode by userPrefs.themeModeFlow.collectAsState(initial = ThemeMode.SYSTEM)
+
+    val warden by profileViewModel.warden.collectAsState()
+    val hostel by profileViewModel.hostel.collectAsState()
+    var showSignOutDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             VedaTopBar(
-                title = "Notification Settings",
-                subtitle = "App Preferences",
+                title = "Settings & Preferences",
+                subtitle = "App & Account Controls",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )
         },
-        containerColor = VedaNavyBackground
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .navigationBarsPadding()
+                .padding(horizontal = VedaSpacing.screenPaddingHorizontal)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(VedaSpacing.sectionSpacing)
         ) {
-            VedaCard {
-                SettingToggle("Attendance Session Alerts", "Notifications when session opens/closes", attendanceAlerts) { attendanceAlerts = it }
-                HorizontalDivider(color = VedaCardBorder)
-                SettingToggle("Notice Confirmation Alerts", "Notifications on publishing notices", noticeAlerts) { noticeAlerts = it }
-                HorizontalDivider(color = VedaCardBorder)
-                SettingToggle("Emergency Alerts", "Urgent notifications from security desk", emergencyAlerts) { emergencyAlerts = it }
+            Spacer(modifier = Modifier.height(VedaSpacing.md))
+
+            // Account Card
+            VedaCard(
+                onClick = onNavigateToProfile,
+                backgroundColor = MaterialTheme.colorScheme.raisedSurface
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val initials = remember(warden?.name) {
+                        val parts = (warden?.name?.takeIf { it.isNotBlank() } ?: "Warden").trim().split("\\s+".toRegex()).filter { it.isNotBlank() }
+                        when {
+                            parts.isEmpty() -> "W"
+                            parts.size == 1 -> parts[0].take(1).uppercase()
+                            else -> "${parts[0].take(1)}${parts.last().take(1)}".uppercase()
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = initials,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(VedaSpacing.md))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = warden?.name ?: "Warden Name",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = warden?.email ?: "",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        )
+                    }
+
+                    Icon(
+                        imageVector = Icons.Filled.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Language Section
+            val currentLanguage by userPrefs.languageFlow.collectAsState(initial = com.devesh.vedahostelwarden.data.repository.AppLanguage.ENGLISH)
+
+            VedaSectionHeader(title = "Language / भाषा")
+            Spacer(modifier = Modifier.height(VedaSpacing.xs))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(VedaSpacing.sm)
+            ) {
+                LanguageOptionCard(
+                    modifier = Modifier.weight(1f),
+                    title = "English",
+                    nativeName = "English",
+                    isSelected = currentLanguage == com.devesh.vedahostelwarden.data.repository.AppLanguage.ENGLISH,
+                    onClick = {
+                        scope.launch { userPrefs.setLanguage(com.devesh.vedahostelwarden.data.repository.AppLanguage.ENGLISH) }
+                    }
+                )
+                LanguageOptionCard(
+                    modifier = Modifier.weight(1f),
+                    title = "Hindi",
+                    nativeName = "हिन्दी",
+                    isSelected = currentLanguage == com.devesh.vedahostelwarden.data.repository.AppLanguage.HINDI,
+                    onClick = {
+                        scope.launch { userPrefs.setLanguage(com.devesh.vedahostelwarden.data.repository.AppLanguage.HINDI) }
+                    }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(VedaSpacing.sm))
+
+            // Appearance Section
+            VedaSectionHeader(title = "Appearance")
+            Spacer(modifier = Modifier.height(VedaSpacing.xs))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(VedaSpacing.sm)
+            ) {
+                ThemeOptionCard(
+                    modifier = Modifier.weight(1f),
+                    title = "System",
+                    icon = Icons.Filled.BrightnessAuto,
+                    isSelected = currentThemeMode == ThemeMode.SYSTEM,
+                    onClick = {
+                        scope.launch { userPrefs.setThemeMode(ThemeMode.SYSTEM) }
+                    }
+                )
+                ThemeOptionCard(
+                    modifier = Modifier.weight(1f),
+                    title = "Light",
+                    icon = Icons.Filled.LightMode,
+                    isSelected = currentThemeMode == ThemeMode.LIGHT,
+                    onClick = {
+                        scope.launch { userPrefs.setThemeMode(ThemeMode.LIGHT) }
+                    }
+                )
+                ThemeOptionCard(
+                    modifier = Modifier.weight(1f),
+                    title = "Dark",
+                    icon = Icons.Filled.DarkMode,
+                    isSelected = currentThemeMode == ThemeMode.DARK,
+                    onClick = {
+                        scope.launch { userPrefs.setThemeMode(ThemeMode.DARK) }
+                    }
+                )
+            }
+
+            // Hostel Settings
+            VedaSectionHeader(title = "Hostel & Attendance")
+
+            VedaCard(backgroundColor = MaterialTheme.colorScheme.raisedSurface) {
+                SettingsOptionItem(
+                    title = "Hostel Information",
+                    subtitle = hostel?.name ?: "Edit hostel details and address",
+                    icon = Icons.Filled.Domain,
+                    onClick = onNavigateToEditHostel
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                SettingsOptionItem(
+                    title = "Attendance Schedule",
+                    subtitle = "Configure Morning & Evening timing windows",
+                    icon = Icons.Filled.Schedule,
+                    onClick = onNavigateToAttendanceSchedule
+                )
+            }
+
+            // Application
+            VedaSectionHeader(title = "Application")
+
+            VedaCard(backgroundColor = MaterialTheme.colorScheme.raisedSurface) {
+                SettingsOptionItem(
+                    title = "About VEDA",
+                    subtitle = "Version 1.0.0 • Hostel Management System",
+                    icon = Icons.Filled.Info,
+                    onClick = onNavigateToAbout
+                )
+            }
+
+            Spacer(modifier = Modifier.height(VedaSpacing.sm))
+
+            VedaButton(
+                text = "Sign Out",
+                icon = Icons.Filled.Logout,
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError,
+                onClick = { showSignOutDialog = true }
+            )
+
+            Spacer(modifier = Modifier.height(VedaSpacing.bottomListPadding))
+        }
+    }
+
+    if (showSignOutDialog) {
+        AlertDialog(
+            onDismissRequest = { showSignOutDialog = false },
+            title = {
+                Text(
+                    text = "Sign Out?",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+            },
+            text = {
+                Text(
+                    text = "Are you sure you want to sign out?",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showSignOutDialog = false
+                        authViewModel.logout(context, onLoggedOut = onLoggedOut)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    shape = VedaShapes.medium
+                ) {
+                    Text("Sign Out")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSignOutDialog = false }) {
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = VedaShapes.large
+        )
+    }
+}
+
+@Composable
+fun LanguageOptionCard(
+    modifier: Modifier = Modifier,
+    title: String,
+    nativeName: String,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    VedaCard(
+        modifier = modifier,
+        onClick = onClick,
+        backgroundColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.raisedSurface,
+        borderColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+        shape = VedaShapes.medium,
+        contentPadding = VedaSpacing.md
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    text = nativeName,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                )
+            }
+            if (isSelected) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = "Selected",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }
 }
 
 @Composable
-fun SettingToggle(
+fun ThemeOptionCard(
+    modifier: Modifier = Modifier,
+    title: String,
+    icon: ImageVector,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    VedaCard(
+        modifier = modifier,
+        onClick = onClick,
+        backgroundColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.raisedSurface,
+        borderColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+        shape = VedaShapes.medium,
+        contentPadding = VedaSpacing.md
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+                if (isSelected) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = "Selected",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(VedaSpacing.xs))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+        }
+    }
+}
+
+@Composable
+fun SettingsOptionItem(
     title: String,
     subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    icon: ImageVector,
+    onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .clickable { onClick() }
+            .padding(vertical = VedaSpacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium.copy(color = VedaTextPrimary))
-            Text(subtitle, style = MaterialTheme.typography.bodySmall.copy(color = VedaTextSecondary))
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = VedaTextPrimary,
-                checkedTrackColor = VedaBluePrimary
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
             )
+        }
+
+        Spacer(modifier = Modifier.width(VedaSpacing.md))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            )
+        }
+
+        Icon(
+            imageVector = Icons.Filled.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

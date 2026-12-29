@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -15,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.devesh.vedahostelwarden.data.model.SessionType
 import com.devesh.vedahostelwarden.ui.components.*
 import com.devesh.vedahostelwarden.ui.theme.*
@@ -56,31 +54,27 @@ fun CreateAttendanceSessionScreen(
                 onBackClick = onNavigateBack
             )
         },
-        containerColor = VedaNavyBackground
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(16.dp)
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = VedaSpacing.screenPaddingHorizontal)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(VedaSpacing.sectionSpacing)
         ) {
-            VedaCard {
-                Text(
-                    text = "SESSION TYPE",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        color = VedaTextMuted,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
-                )
+            Spacer(modifier = Modifier.height(VedaSpacing.md))
 
-                Spacer(modifier = Modifier.height(10.dp))
+            VedaCard(backgroundColor = MaterialTheme.colorScheme.raisedSurface) {
+                VedaSectionHeader(title = "Session Type")
+                Spacer(modifier = Modifier.height(VedaSpacing.sm))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(VedaSpacing.sm)
                 ) {
                     SessionTypeChip(
                         modifier = Modifier.weight(1f),
@@ -96,7 +90,7 @@ fun CreateAttendanceSessionScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(VedaSpacing.md))
 
                 VedaTextField(
                     value = dateText,
@@ -106,11 +100,11 @@ fun CreateAttendanceSessionScreen(
                     leadingIcon = Icons.Filled.DateRange
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(VedaSpacing.sm))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(VedaSpacing.sm)
                 ) {
                     VedaTextField(
                         modifier = Modifier.weight(1f),
@@ -130,44 +124,41 @@ fun CreateAttendanceSessionScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(VedaSpacing.md))
 
                 // Info Callout
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(VedaBluePrimary.copy(alpha = 0.15f))
-                        .padding(12.dp)
+                VedaCard(
+                    backgroundColor = MaterialTheme.colorScheme.surface,
+                    shape = VedaShapes.medium,
+                    contentPadding = VedaSpacing.md
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Filled.Info,
                             contentDescription = null,
-                            tint = VedaBlueLight,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(VedaSpacing.sm))
                         Text(
                             text = "Students will be able to mark their presence during this session window.",
                             style = MaterialTheme.typography.bodySmall.copy(
-                                color = VedaTextSecondary,
-                                fontSize = 12.sp
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         )
                     }
                 }
 
                 if (errorMessage != null) {
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(VedaSpacing.md))
                     Text(
                         text = errorMessage!!,
-                        color = VedaDangerRed,
+                        color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(VedaSpacing.xl))
 
                 VedaButton(
                     text = "Create Session",
@@ -184,6 +175,8 @@ fun CreateAttendanceSessionScreen(
                     }
                 )
             }
+
+            Spacer(modifier = Modifier.height(VedaSpacing.bottomListPadding))
         }
     }
 }
@@ -197,26 +190,27 @@ fun SessionTypeChip(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (isSelected) VedaBluePrimary else VedaNavySurface)
+            .clip(VedaShapes.medium)
+            .background(
+                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+            )
             .clickable { onClick() }
-            .padding(vertical = 12.dp, horizontal = 12.dp),
+            .padding(vertical = VedaSpacing.md, horizontal = VedaSpacing.md),
         contentAlignment = Alignment.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = if (type == SessionType.MORNING) Icons.Filled.WbSunny else Icons.Filled.NightsStay,
                 contentDescription = null,
-                tint = if (isSelected) VedaTextPrimary else VedaWarningYellow,
+                tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.warning,
                 modifier = Modifier.size(18.dp)
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(VedaSpacing.sm))
             Text(
                 text = type.name.lowercase().replaceFirstChar { it.uppercase() },
                 style = MaterialTheme.typography.titleMedium.copy(
-                    color = if (isSelected) VedaTextPrimary else VedaTextSecondary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
+                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Bold
                 )
             )
         }

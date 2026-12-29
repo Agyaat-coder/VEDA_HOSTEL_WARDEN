@@ -1,3 +1,241 @@
 <resources>
-    <string name="app_name">VEDA HOSTEL WARDEN</string>
+    <!-- App & General -->
+    <string name="app_name">VEDA Smart Warden</string>
+    <string name="veda_tagline">Smarter management, seamless care.</string>
+    <string name="hostel_control" translatable="false">HOSTEL CONTROL</string>
+    <string name="developer_credits" translatable="false">Created by Devesh Dwivedi and Aman Yadav</string>
+    <string name="for_better_hostel_life">For a better hostel life.</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="save_changes">Save Changes</string>
+    <string name="confirm">Confirm</string>
+    <string name="delete">Delete</string>
+    <string name="edit">Edit</string>
+    <string name="add">Add</string>
+    <string name="remove">Remove</string>
+    <string name="continue_text">Continue</string>
+    <string name="back">Back</string>
+    <string name="search">Search</string>
+    <string name="filter">Filter</string>
+    <string name="all">All</string>
+    <string name="success">Success</string>
+    <string name="error">Error</string>
+    <string name="warning">Warning</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="setup_required">SETUP REQUIRED</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">HOME</string>
+    <string name="nav_students">STUDENTS</string>
+    <string name="nav_attendance">ATTENDANCE</string>
+    <string name="nav_notices">NOTICES</string>
+    <string name="nav_more">MORE</string>
+
+    <!-- Language Selector -->
+    <string name="language">Language</string>
+    <string name="select_language">Select Language / भाषा चुनें</string>
+    <string name="language_english">English</string>
+    <string name="language_hindi">हिन्दी</string>
+
+    <!-- App Exit Dialog -->
+    <string name="exit_veda_title">Exit VEDA?</string>
+    <string name="exit_veda_message">Do you want to exit the Warden app?</string>
+    <string name="exit_app">Exit</string>
+
+    <!-- Authentication -->
+    <string name="sign_in">Sign In</string>
+    <string name="already_have_account">Already have an account?</string>
+    <string name="sign_in_link">Sign In</string>
+    <string name="sign_in_subtitle">Access your Warden account</string>
+    <string name="email_address">Email Address</string>
+    <string name="email_placeholder">warden@veda.edu.in</string>
+    <string name="password">Password</string>
+    <string name="password_placeholder">••••••••</string>
+    <string name="logging_in">Signing in...</string>
+    <string name="invalid_credentials">Invalid email or password.</string>
+    <string name="enter_email">Enter your email address.</string>
+    <string name="enter_password">Enter your password.</string>
+    <string name="logout">Logout</string>
+    <string name="confirm_logout_title">Logout?</string>
+    <string name="confirm_logout_message">Are you sure you want to log out of your Warden account?</string>
+
+    <!-- Dashboard -->
+    <string name="good_morning">Good morning</string>
+    <string name="good_afternoon">Good afternoon</string>
+    <string name="good_evening">Good evening</string>
+    <string name="warden_prefix">Warden</string>
+    <string name="set_up_your_hostel">Set Up Your Hostel</string>
+    <string name="create_hostel_subtitle">Create your hostel to start managing students, rooms, notices, and attendance.</string>
+    <string name="create_hostel_now">Create Hostel Now</string>
+    <string name="get_started">GET STARTED</string>
+    <string name="get_started_title">Your hostel is ready! Add your students.</string>
+    <string name="get_started_desc">Upload the Excel spreadsheet containing student details (Name, Roll No, Room, Floor) to generate activation codes and take attendance.</string>
+    <string name="import_students_excel">Import Students (Excel)</string>
+    <string name="add_single_student_manually">+ Add Single Student Manually</string>
+    <string name="student_roster">STUDENT ROSTER</string>
+    <string name="enrolled_students">Enrolled Students</string>
+    <string name="floors_managed">Floors Managed</string>
+    <string name="total_rooms">Total Rooms</string>
+    <string name="todays_attendance">Today\'s Attendance</string>
+    <string name="view_attendance">View Attendance →</string>
+    <string name="take_attendance">Take Attendance</string>
+    <string name="present">Present</string>
+    <string name="unmarked">Unmarked</string>
+    <string name="absent">Absent</string>
+    <string name="total">Total</string>
+    <string name="morning">Morning</string>
+    <string name="evening">Evening</string>
+    <string name="quick_actions">Quick Actions</string>
+    <string name="import_excel">Import Excel</string>
+    <string name="batch_add_students">Batch Add Students</string>
+    <string name="todays_mess_menu">Today\'s Mess Menu</string>
+    <string name="weekly_schedule">Weekly Schedule →</string>
+    <string name="recent_notices">Recent Notices</string>
+    <string name="view_all">View All →</string>
+    <string name="no_recent_notices">No recent active notices.</string>
+    <string name="no_published_menu">No published menu for today.</string>
+
+    <!-- Student Directory -->
+    <string name="student_directory">Student Directory</string>
+    <string name="search_student_placeholder">Search by name, roll, room, or phone...</string>
+    <string name="all_students">All</string>
+    <string name="activated">Activated</string>
+    <string name="pending">Pending</string>
+    <string name="recommended_excel">Recommended for full Excel list</string>
+    <string name="add_one_manually">Add single student manually</string>
+    <string name="no_students_enrolled_yet">No Students Enrolled Yet</string>
+    <string name="no_students_enrolled_desc">Import your student list from Excel to generate account activation codes and start taking attendance.</string>
+    <string name="no_matching_students">No Matching Students</string>
+    <string name="try_adjusting_search">Try adjusting your search query or filter tab.</string>
+    <string name="call_student">Call Student</string>
+    <string name="unassigned">Unassigned</string>
+
+    <!-- Student Details & Add Student -->
+    <string name="student_profile">Student Profile</string>
+    <string name="activation_code">ACTIVATION CODE</string>
+    <string name="activation_status">ACTIVATION STATUS</string>
+    <string name="student_account_activated">Student account is fully activated.</string>
+    <string name="simulate_activation">Simulate Student Activation</string>
+    <string name="academic_hostel_details">Academic &amp; Hostel Details</string>
+    <string name="hostel_name">Hostel Name</string>
+    <string name="room_and_floor">Room &amp; Floor</string>
+    <string name="course_and_branch">Course &amp; Branch</string>
+    <string name="academic_year">Academic Year</string>
+    <string name="email_title">Email Address</string>
+    <string name="phone_number">Phone Number</string>
+    <string name="add_student">Add Student</string>
+    <string name="full_name">Full Name *</string>
+    <string name="roll_number">Roll Number *</string>
+    <string name="course">Course *</string>
+    <string name="branch">Branch / Department *</string>
+    <string name="year">Academic Year *</string>
+    <string name="room_number">Room Number *</string>
+    <string name="floor">Floor *</string>
+
+    <!-- Import Students -->
+    <string name="import_students">Import Students</string>
+    <string name="import_students_subtitle">Batch import via Excel (.xlsx / .xls)</string>
+    <string name="how_to_import">HOW TO IMPORT STUDENTS</string>
+    <string name="import_guide_desc">Upload an Excel file (.xlsx / .xls) containing your hostel\'s student roster. Required columns in Excel:</string>
+    <string name="required_columns_bullet">• Required: Student Name | Roll Number | Room Number | Floor\n• Optional: Phone Number | Email | Course | Branch | Academic Year</string>
+    <string name="download_excel_template">Download Excel Template</string>
+    <string name="select_excel_spreadsheet">SELECT EXCEL SPREADSHEET</string>
+    <string name="no_file_selected">No file selected</string>
+    <string name="select_file">Select File</string>
+    <string name="change_file">Change</string>
+    <string name="parsing_excel">Parsing Excel spreadsheet...</string>
+    <string name="valid_rows">Valid Rows</string>
+    <string name="invalid_rows">Invalid Rows</string>
+    <string name="student_preview">Student Preview</string>
+    <string name="confirm_import">Confirm &amp; Import Students</string>
+
+    <!-- Room Management & Details -->
+    <string name="manage_rooms">Manage Rooms</string>
+    <string name="room_details">Room Details</string>
+    <string name="filter_by_floor">Filter by Floor</string>
+    <string name="occupied_slots">Occupied Slots</string>
+    <string name="open_slots">Open Slots</string>
+    <string name="create_new_room">Create New Room</string>
+    <string name="edit_room">Edit Room</string>
+    <string name="manage_inmates">Manage Inmates</string>
+    <string name="capacity">Capacity</string>
+    <string name="occupied">Occupied</string>
+    <string name="available">Available</string>
+    <string name="room_full">FULL</string>
+    <string name="assign_student">Assign Student</string>
+    <string name="current_inmates">Current Inmates</string>
+    <string name="no_inmates_assigned">No Inmates Assigned</string>
+    <string name="move_room">Move Room</string>
+    <string name="remove_from_room">Remove from Room?</string>
+
+    <!-- Attendance Management -->
+    <string name="attendance_management">Attendance Management</string>
+    <string name="start_attendance">Start Live Roll Call</string>
+    <string name="attendance_schedule">Attendance Schedule</string>
+    <string name="schedule_subtitle">Configure morning and evening roll call windows</string>
+    <string name="live_attendance">Live Roll Call</string>
+    <string name="attendance_history">Attendance History</string>
+    <string name="mark_present">Mark Present</string>
+    <string name="mark_absent">Mark Absent</string>
+    <string name="attendance_saved">Attendance saved successfully!</string>
+    <string name="close_session">Close Session</string>
+
+    <!-- Notices -->
+    <string name="notices">Notices</string>
+    <string name="create_notice">Create Notice</string>
+    <string name="notice_title">Notice Title *</string>
+    <string name="notice_content">Notice Message / Content *</string>
+    <string name="publish_notice">Publish Notice</string>
+    <string name="category">Category</string>
+
+    <!-- Mess Menu & Contacts -->
+    <string name="mess_menu">Mess Menu</string>
+    <string name="breakfast">Breakfast</string>
+    <string name="lunch">Lunch</string>
+    <string name="dinner">Dinner</string>
+    <string name="special_note">Special Note</string>
+    <string name="hostel_contacts">Hostel Contacts</string>
+    <string name="add_contact">Add Contact</string>
+    <string name="emergency_contact">Emergency Contact</string>
+
+    <!-- More & Settings -->
+    <string name="more">More</string>
+    <string name="hostel_tools_account">Hostel tools &amp; account</string>
+    <string name="setup_and_management">Setup &amp; Management</string>
+    <string name="hostel_services">Hostel Services</string>
+    <string name="account_and_system">Account &amp; System</string>
+    <string name="student_management">Student Management</string>
+    <string name="student_management_sub">Import student list &amp; activation codes</string>
+    <string name="room_management">Room Management</string>
+    <string name="room_management_sub">Rooms, floor allocations &amp; capacity</string>
+    <string name="hostel_overview">Hostel Overview</string>
+    <string name="hostel_overview_sub">Hostel details, location &amp; total capacity</string>
+    <string name="mess_menu_schedule">Mess Menu Schedule</string>
+    <string name="mess_menu_sub">Daily Breakfast, Lunch &amp; Dinner menu</string>
+    <string name="contacts_sub">Directory &amp; emergency phone numbers</string>
+    <string name="reports_and_feedback">Student Reports &amp; Feedback</string>
+    <string name="reports_sub">Student complaints, requests &amp; feedback</string>
+    <string name="warden_profile">Warden Profile</string>
+    <string name="profile_sub">Personal details &amp; phone number</string>
+    <string name="app_settings">App Settings &amp; Preferences</string>
+    <string name="settings_sub">Appearance &amp; account controls</string>
+    <string name="help_support">Help &amp; Support</string>
+    <string name="help_sub">Technical support &amp; feedback</string>
+    <string name="about_veda">About VEDA</string>
+    <string name="about_sub">App version &amp; system information</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">System Default</string>
+    <string name="theme_light">Light Theme</string>
+    <string name="theme_dark">Dark Theme</string>
+
+    <!-- Plurals & Dynamic Resources -->
+    <plurals name="students_count">
+        <item quantity="one">%1$d student</item>
+        <item quantity="other">%1$d students</item>
+    </plurals>
+    <plurals name="open_slots_count">
+        <item quantity="one">%1$d Open Slot</item>
+        <item quantity="other">%1$d Open Slots</item>
+    </plurals>
 </resources>

@@ -3,224 +3,554 @@ package com.devesh.vedahostelwarden.ui.screens.hostel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.devesh.vedahostelwarden.data.model.MessMenu
 import com.devesh.vedahostelwarden.ui.components.*
 import com.devesh.vedahostelwarden.ui.theme.*
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import com.devesh.vedahostelwarden.viewmodel.MessMenuViewModel
 
+val FIXED_WEEKLY_DAYS = listOf(
+    "SUNDAY",
+    "MONDAY",
+    "TUESDAY",
+    "WEDNESDAY",
+    "THURSDAY",
+    "FRIDAY",
+    "SATURDAY"
+)
+
+val DAY_DISPLAY_NAMES = mapOf(
+    "SUNDAY" to "Sunday",
+    "MONDAY" to "Monday",
+    "TUESDAY" to "Tuesday",
+    "WEDNESDAY" to "Wednesday",
+    "THURSDAY" to "Thursday",
+    "FRIDAY" to "Friday",
+    "SATURDAY" to "Saturday"
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MessMenuScreen(
     messMenuViewModel: MessMenuViewModel,
     onNavigateBack: () -> Unit
 ) {
+    val context = LocalContext.current
     val menuList by messMenuViewModel.messMenu.collectAsState()
-    var selectedDay by remember { mutableStateOf("Monday") }
-    var showEditDialog by remember { mutableStateOf(false) }
 
-    val days = remember { listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday") }
-    val currentDayMenu = remember(menuList, selectedDay) {
-        menuList.find { it.dayOfWeek.equals(selectedDay, ignoreCase = true) } ?: menuList.firstOrNull()
+    var editingDay by remember { mutableStateOf<String?>(null) }
+    var menuToDelete by remember { mutableStateOf<MessMenu?>(null) }
+
+    val menuByDayMap = remember(menuList) {
+        menuList.associateBy { it.dayOfWeek.trim().uppercase() }
     }
 
     Scaffold(
         topBar = {
             VedaTopBar(
                 title = "Mess Menu Management",
-                subtitle = "Weekly Food Schedule",
+                subtitle = "Weekly 7-Day Schedule (3 Meals Daily)",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )
         },
-        containerColor = VedaNavyBackground
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp)
+                .padding(innerPadding),
+            contentPadding = PaddingValues(
+                horizontal = VedaSpacing.screenPaddingHorizontal,
+                vertical = VedaSpacing.lg
+            ),
+            verticalArrangement = Arrangement.spacedBy(VedaSpacing.sectionSpacing)
         ) {
-            // Day Selector Scroll
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                days.forEach { day ->
-                    val isSelected = selectedDay == day
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(if (isSelected) VedaBluePrimary else VedaCardBackground)
-                            .clickable { selectedDay = day }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = day.take(3).uppercase(),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                color = if (isSelected) VedaTextPrimary else VedaTextSecondary,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 12.sp
-                            )
-                        )
-                    }
-                }
-            }
+            // Day Selector Pills Row
+            item {
+                VedaSectionHeader(title = "Weekly Schedule")
+                Spacer(modifier = Modifier.height(VedaSpacing.xs))
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            if (currentDayMenu != null) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(VedaSpacing.xs)
                 ) {
-                    VedaCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    items(FIXED_WEEKLY_DAYS) { dayKey ->
+                        val displayName = DAY_DISPLAY_NAMES[dayKey] ?: dayKey
+                        val shortName = displayName.take(3)
+                        val hasMenu = menuByDayMap.containsKey(dayKey)
+
+                        Box(
+                            modifier = Modifier
+                                .clip(VedaShapes.small)
+                                .background(
+                                    if (hasMenu) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                                )
+                                .clickable { editingDay = dayKey }
+                                .padding(horizontal = VedaSpacing.md, vertical = VedaSpacing.sm),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "${currentDayMenu.dayOfWeek} Menu",
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    color = VedaTextPrimary,
+                                text = shortName,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    color = if (hasMenu) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontWeight = FontWeight.Bold
                                 )
                             )
-                            IconButton(onClick = { showEditDialog = true }) {
-                                Icon(Icons.Filled.Edit, contentDescription = "Edit Menu", tint = VedaBlueLight)
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        MealSection("Breakfast", currentDayMenu.breakfast, Color(0xFFF97316))
-                        MealSection("Lunch", currentDayMenu.lunch, VedaSuccessGreen)
-                        MealSection("Snacks", currentDayMenu.snacks, VedaWarningYellow)
-                        MealSection("Dinner", currentDayMenu.dinner, Color(0xFFA855F7))
-
-                        if (currentDayMenu.specialNote.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "Note: ${currentDayMenu.specialNote}",
-                                style = MaterialTheme.typography.bodySmall.copy(color = VedaTextMuted)
-                            )
                         }
                     }
                 }
             }
+
+            // Render all 7 fixed days in order
+            items(FIXED_WEEKLY_DAYS, key = { it }) { dayKey ->
+                val dayMenu = menuByDayMap[dayKey]
+                val displayName = DAY_DISPLAY_NAMES[dayKey] ?: dayKey
+
+                WardenDayMenuCard(
+                    dayName = displayName,
+                    menu = dayMenu,
+                    onEditClick = { editingDay = dayKey },
+                    onTogglePublish = {
+                        if (dayMenu != null) {
+                            messMenuViewModel.togglePublishMessMenu(dayMenu.menuId, !dayMenu.isPublished, {}, {})
+                        }
+                    },
+                    onDeleteClick = {
+                        if (dayMenu != null) {
+                            menuToDelete = dayMenu
+                        }
+                    }
+                )
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(VedaSpacing.bottomListPadding))
+            }
         }
     }
 
-    if (showEditDialog && currentDayMenu != null) {
-        EditMenuDialog(
-            menu = currentDayMenu,
-            onDismiss = { showEditDialog = false },
-            onSave = { b, l, s, d, note ->
-                messMenuViewModel.updateMenuForDay(
-                    dayOfWeek = currentDayMenu.dayOfWeek,
+    // Day Menu Editor Modal Bottom Sheet
+    if (editingDay != null) {
+        val dayKey = editingDay!!
+        val displayName = DAY_DISPLAY_NAMES[dayKey] ?: dayKey
+        val existingMenu = menuByDayMap[dayKey] ?: MessMenu(dayOfWeek = dayKey, isPublished = true)
+
+        DayMenuEditorModalBottomSheet(
+            dayName = displayName,
+            existingMenu = existingMenu,
+            onDismiss = { editingDay = null },
+            onSave = { b, l, d, note, isPub ->
+                editingDay = null
+                messMenuViewModel.saveDayMessMenu(
+                    dayOfWeek = dayKey,
                     breakfast = b,
                     lunch = l,
-                    snacks = s,
                     dinner = d,
                     specialNote = note,
-                    onSuccess = { showEditDialog = false }
+                    isPublished = isPub,
+                    onSuccess = {
+                        Toast.makeText(context, "$displayName menu saved.", Toast.LENGTH_SHORT).show()
+                    },
+                    onError = { err ->
+                        Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+                    }
                 )
             }
+        )
+    }
+
+    // Delete Confirmation Dialog
+    if (menuToDelete != null) {
+        val menu = menuToDelete!!
+        val displayName = DAY_DISPLAY_NAMES[menu.dayOfWeek.uppercase()] ?: menu.dayOfWeek
+        AlertDialog(
+            onDismissRequest = { menuToDelete = null },
+            title = {
+                Text(
+                    text = "Delete $displayName Menu?",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+            },
+            text = {
+                Text(
+                    text = "Are you sure you want to delete the mess menu for $displayName? This action cannot be undone.",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val mId = menu.menuId
+                        menuToDelete = null
+                        messMenuViewModel.deleteMessMenu(mId)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { menuToDelete = null }) {
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = VedaShapes.large
         )
     }
 }
 
 @Composable
-fun MealSection(mealName: String, description: String, color: Color) {
-    Column(modifier = Modifier.padding(vertical = 6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(color)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
+fun WardenDayMenuCard(
+    dayName: String,
+    menu: MessMenu?,
+    onEditClick: () -> Unit,
+    onTogglePublish: () -> Unit,
+    onDeleteClick: () -> Unit
+) {
+    VedaCard(
+        onClick = onEditClick,
+        backgroundColor = MaterialTheme.colorScheme.raisedSurface,
+        borderColor = MaterialTheme.colorScheme.outline
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(VedaShapes.circle)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Restaurant,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(VedaSpacing.md))
+                Text(
+                    text = "$dayName's Menu",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+            }
+
+            if (menu != null) {
+                VedaStatusChip(
+                    statusText = if (menu.isPublished) "PUBLISHED" else "DRAFT",
+                    textColor = if (menu.isPublished) MaterialTheme.colorScheme.success else MaterialTheme.colorScheme.warning,
+                    backgroundColor = if (menu.isPublished) MaterialTheme.colorScheme.successSoft else MaterialTheme.colorScheme.warningSoft
+                )
+            } else {
+                VedaStatusChip(
+                    statusText = "NOT CONFIGURED",
+                    textColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    backgroundColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(VedaSpacing.md))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        Spacer(modifier = Modifier.height(VedaSpacing.md))
+
+        if (menu != null) {
+            MealSectionRow("Breakfast", menu.breakfast.ifBlank { "Not configured" }, Icons.Filled.WbSunny)
+            Spacer(modifier = Modifier.height(VedaSpacing.xs))
+            MealSectionRow("Lunch", menu.lunch.ifBlank { "Not configured" }, Icons.Filled.Restaurant)
+            Spacer(modifier = Modifier.height(VedaSpacing.xs))
+            MealSectionRow("Dinner", menu.dinner.ifBlank { "Not configured" }, Icons.Filled.NightsStay)
+
+            if (menu.specialNote.isNotBlank()) {
+                Spacer(modifier = Modifier.height(VedaSpacing.sm))
+                Text(
+                    text = "Note: ${menu.specialNote}",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Medium
+                    )
+                )
+            }
+
+            Spacer(modifier = Modifier.height(VedaSpacing.md))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                VedaIconButton(
+                    icon = Icons.Filled.Edit,
+                    contentDescription = "Edit Menu",
+                    onClick = onEditClick,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+
+                VedaIconButton(
+                    icon = if (menu.isPublished) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                    contentDescription = if (menu.isPublished) "Unpublish" else "Publish",
+                    onClick = onTogglePublish,
+                    tint = if (menu.isPublished) MaterialTheme.colorScheme.warning else MaterialTheme.colorScheme.success
+                )
+
+                VedaIconButton(
+                    icon = Icons.Filled.Delete,
+                    contentDescription = "Delete Menu",
+                    onClick = onDeleteClick,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            }
+        } else {
             Text(
-                text = mealName.uppercase(),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    color = color,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp
+                text = "No menu configured for $dayName.",
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            )
+
+            Spacer(modifier = Modifier.height(VedaSpacing.md))
+
+            VedaButton(
+                text = "Add $dayName Menu",
+                icon = Icons.Filled.Add,
+                onClick = onEditClick
+            )
+        }
+    }
+}
+
+@Composable
+private fun MealSectionRow(mealName: String, description: String, icon: ImageVector) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.width(100.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = mealName,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Bold
                 )
             )
         }
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.width(VedaSpacing.sm))
         Text(
             text = description,
             style = MaterialTheme.typography.bodyMedium.copy(
-                color = VedaTextPrimary,
-                fontSize = 14.sp
+                color = MaterialTheme.colorScheme.onSurface
             ),
-            modifier = Modifier.padding(start = 18.dp)
+            modifier = Modifier.weight(1f),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditMenuDialog(
-    menu: MessMenu,
+fun DayMenuEditorModalBottomSheet(
+    dayName: String,
+    existingMenu: MessMenu,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, String, String) -> Unit
+    onSave: (breakfast: String, lunch: String, dinner: String, specialNote: String, isPublished: Boolean) -> Unit
 ) {
-    var breakfast by remember { mutableStateOf(menu.breakfast) }
-    var lunch by remember { mutableStateOf(menu.lunch) }
-    var snacks by remember { mutableStateOf(menu.snacks) }
-    var dinner by remember { mutableStateOf(menu.dinner) }
-    var note by remember { mutableStateOf(menu.specialNote) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    AlertDialog(
+    var breakfast by remember { mutableStateOf(existingMenu.breakfast) }
+    var lunch by remember { mutableStateOf(existingMenu.lunch) }
+    var dinner by remember { mutableStateOf(existingMenu.dinner) }
+    var specialNote by remember { mutableStateOf(existingMenu.specialNote) }
+    var isPublished by remember { mutableStateOf(existingMenu.isPublished) }
+
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Edit ${menu.dayOfWeek} Menu", color = VedaTextPrimary) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = VedaShapes.large
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = VedaSpacing.screenPaddingHorizontal)
+                .padding(bottom = VedaSpacing.lg)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(VedaSpacing.sectionSpacing)
+        ) {
+            // Header Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                VedaTextField(value = breakfast, onValueChange = { breakfast = it }, label = "Breakfast")
-                VedaTextField(value = lunch, onValueChange = { lunch = it }, label = "Lunch")
-                VedaTextField(value = snacks, onValueChange = { snacks = it }, label = "Snacks")
-                VedaTextField(value = dinner, onValueChange = { dinner = it }, label = "Dinner")
-                VedaTextField(value = note, onValueChange = { note = it }, label = "Special Note (Optional)")
+                Column {
+                    Text(
+                        text = "Edit $dayName Menu",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                    Text(
+                        text = "3 Daily Meals Schedule",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    )
+                }
+
+                VedaIconButton(
+                    icon = Icons.Filled.Close,
+                    contentDescription = "Close",
+                    onClick = onDismiss
+                )
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(breakfast, lunch, snacks, dinner, note) },
-                colors = ButtonDefaults.buttonColors(containerColor = VedaBluePrimary)
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+            // Meal Fields (Exactly 3 Meals)
+            VedaTextField(
+                value = breakfast,
+                onValueChange = { breakfast = it },
+                label = "Breakfast Menu",
+                placeholder = "e.g. Poha, Jalebi, Tea / Coffee",
+                singleLine = false,
+                leadingIcon = Icons.Filled.WbSunny
+            )
+
+            VedaTextField(
+                value = lunch,
+                onValueChange = { lunch = it },
+                label = "Lunch Menu",
+                placeholder = "e.g. Dal Tadka, Mix Veg, Rice, Roti, Salad",
+                singleLine = false,
+                leadingIcon = Icons.Filled.Restaurant
+            )
+
+            VedaTextField(
+                value = dinner,
+                onValueChange = { dinner = it },
+                label = "Dinner Menu",
+                placeholder = "e.g. Shahi Paneer, Rice, Roti, Gulab Jamun",
+                singleLine = false,
+                leadingIcon = Icons.Filled.NightsStay
+            )
+
+            VedaTextField(
+                value = specialNote,
+                onValueChange = { specialNote = it },
+                label = "Special Note (Optional)",
+                placeholder = "e.g. Festive Special Lunch / Ice Cream",
+                singleLine = true,
+                leadingIcon = Icons.Filled.Info
+            )
+
+            // Publish Toggle Row
+            VedaCard(
+                backgroundColor = MaterialTheme.colorScheme.raisedSurface,
+                shape = VedaShapes.medium,
+                contentPadding = VedaSpacing.md
             ) {
-                Text("Save Changes")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Publish Menu to Students",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                        Text(
+                            text = "Students will see this menu on their app when published.",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        )
+                    }
+                    Switch(
+                        checked = isPublished,
+                        onCheckedChange = { isPublished = it },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    )
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = VedaTextSecondary)
+
+            // Action Buttons Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(VedaSpacing.sm)
+            ) {
+                VedaOutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    text = "Cancel",
+                    onClick = onDismiss
+                )
+
+                VedaButton(
+                    modifier = Modifier.weight(1f),
+                    text = "Save Menu",
+                    icon = Icons.Filled.Check,
+                    onClick = {
+                        onSave(breakfast, lunch, dinner, specialNote, isPublished)
+                    }
+                )
             }
-        },
-        containerColor = VedaCardBackground
-    )
+        }
+    }
 }

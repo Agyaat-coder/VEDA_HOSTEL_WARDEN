@@ -1,0 +1,239 @@
+<resources>
+    <!-- App & General -->
+    <string name="app_name">वेदा स्मार्ट वार्डन</string>
+    <string name="veda_tagline">प्रबंधन। निगरानी। सहायता।</string>
+    <string name="for_better_hostel_life">बेहतर छात्रावास जीवन के लिए।</string>
+    <string name="ok">ठीक है</string>
+    <string name="cancel">रद्द करें</string>
+    <string name="save">सहेजें</string>
+    <string name="save_changes">बदलाव सहेजें</string>
+    <string name="confirm">पुष्टि करें</string>
+    <string name="delete">हटाएं</string>
+    <string name="edit">संपादित करें</string>
+    <string name="add">जोड़ें</string>
+    <string name="remove">हटाएं</string>
+    <string name="continue_text">जारी रखें</string>
+    <string name="back">वापस</string>
+    <string name="search">खोजें</string>
+    <string name="filter">फ़िल्टर</string>
+    <string name="all">सभी</string>
+    <string name="success">सफलता</string>
+    <string name="error">त्रुटि</string>
+    <string name="warning">चेतावनी</string>
+    <string name="dismiss">बंद करें</string>
+    <string name="setup_required">सेटअप आवश्यक</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">होम</string>
+    <string name="nav_students">छात्र</string>
+    <string name="nav_attendance">उपस्थिति</string>
+    <string name="nav_notices">सूचनाएं</string>
+    <string name="nav_more">अधिक</string>
+
+    <!-- Language Selector -->
+    <string name="language">भाषा (Language)</string>
+    <string name="select_language">Select Language / भाषा चुनें</string>
+    <string name="language_english">English</string>
+    <string name="language_hindi">हिन्दी</string>
+
+    <!-- App Exit Dialog -->
+    <string name="exit_veda_title">वेदा ऐप से बाहर निकलें?</string>
+    <string name="exit_veda_message">क्या आप वार्डन ऐप बंद करना चाहते हैं?</string>
+    <string name="exit_app">बाहर निकलें</string>
+
+    <!-- Authentication -->
+    <string name="sign_in">साइन इन करें</string>
+    <string name="already_have_account">क्या आपका खाता है?</string>
+    <string name="sign_in_link">साइन इन करें</string>
+    <string name="sign_in_subtitle">अपने वार्डन खाते में प्रवेश करें</string>
+    <string name="email_address">ईमेल पता</string>
+    <string name="email_placeholder">warden@veda.edu.in</string>
+    <string name="password">पासवर्ड</string>
+    <string name="password_placeholder">••••••••</string>
+    <string name="logging_in">साइन इन हो रहा है...</string>
+    <string name="invalid_credentials">अमान्य ईमेल या पासवर्ड।</string>
+    <string name="enter_email">अपना ईमेल पता दर्ज करें।</string>
+    <string name="enter_password">अपना पासवर्ड दर्ज करें।</string>
+    <string name="logout">लॉग आउट</string>
+    <string name="confirm_logout_title">लॉग आउट करें?</string>
+    <string name="confirm_logout_message">क्या आप निश्चित रूप से अपने वार्डन खाते से लॉग आउट करना चाहते हैं?</string>
+
+    <!-- Dashboard -->
+    <string name="good_morning">शुभ प्रभात</string>
+    <string name="good_afternoon">शुभ अपराह्न</string>
+    <string name="good_evening">शुभ संध्या</string>
+    <string name="warden_prefix">वार्डन</string>
+    <string name="set_up_your_hostel">अपना छात्रावास सेटअप करें</string>
+    <string name="create_hostel_subtitle">छात्रों, कमरों, सूचनाओं और उपस्थिति का प्रबंधन शुरू करने के लिए अपना छात्रावास बनाएं।</string>
+    <string name="create_hostel_now">अब छात्रावास बनाएं</string>
+    <string name="get_started">प्रारंभ करें</string>
+    <string name="get_started_title">आपका छात्रावास तैयार है! अपने छात्रों को जोड़ें।</string>
+    <string name="get_started_desc">एक्टिवेशन कोड उत्पन्न करने और उपस्थिति लेने के लिए छात्र विवरण (नाम, रोल नंबर, कमरा, मंजिल) वाली एक्सेल स्प्रेडशीट अपलोड करें।</string>
+    <string name="import_students_excel">छात्र आयात करें (एक्सेल)</string>
+    <string name="add_single_student_manually">+ एक छात्र मैनुअल जोड़ें</string>
+    <string name="student_roster">छात्र सूची</string>
+    <string name="enrolled_students">नामांकित छात्र</string>
+    <string name="floors_managed">मंजिलें</string>
+    <string name="total_rooms">कुल कमरे</string>
+    <string name="todays_attendance">आज की उपस्थिति</string>
+    <string name="view_attendance">उपस्थिति देखें →</string>
+    <string name="take_attendance">उपस्थिति दर्ज करें</string>
+    <string name="present">उपस्थित</string>
+    <string name="unmarked">अचिह्नित</string>
+    <string name="absent">अनुपस्थित</string>
+    <string name="total">कुल</string>
+    <string name="morning">सुबह</string>
+    <string name="evening">शाम</string>
+    <string name="quick_actions">त्वरित कार्य</string>
+    <string name="import_excel">एक्सेल आयात</string>
+    <string name="batch_add_students">एक साथ छात्र जोड़ें</string>
+    <string name="todays_mess_menu">आज का मेस मेनू</string>
+    <string name="weekly_schedule">साप्ताहिक तालिका →</string>
+    <string name="recent_notices">हाल की सूचनाएं</string>
+    <string name="view_all">सभी देखें →</string>
+    <string name="no_recent_notices">कोई हालिया सक्रिय सूचनाएं नहीं हैं।</string>
+    <string name="no_published_menu">आज के लिए कोई प्रकाशित मेनू नहीं है।</string>
+
+    <!-- Student Directory -->
+    <string name="student_directory">छात्र निर्देशिका</string>
+    <string name="search_student_placeholder">नाम, रोल नं, कमरा या फोन से खोजें...</string>
+    <string name="all_students">सभी</string>
+    <string name="activated">सक्रिय</string>
+    <string name="pending">लंबित</string>
+    <string name="recommended_excel">संपूर्ण एक्सेल सूची के लिए अनुशंसित</string>
+    <string name="add_one_manually">एक छात्र मैनुअल रूप से जोड़ें</string>
+    <string name="no_students_enrolled_yet">अभी तक कोई छात्र नामांकित नहीं है</string>
+    <string name="no_students_enrolled_desc">खाता सक्रियण कोड उत्पन्न करने और उपस्थिति दर्ज करने के लिए एक्सेल से अपनी छात्र सूची आयात करें।</string>
+    <string name="no_matching_students">कोई मेल खाता छात्र नहीं मिला</string>
+    <string name="try_adjusting_search">अपनी खोज या फ़िल्टर बदलने का प्रयास करें।</string>
+    <string name="call_student">छात्र को कॉल करें</string>
+    <string name="unassigned">आवंटित नहीं</string>
+
+    <!-- Student Details & Add Student -->
+    <string name="student_profile">छात्र प्रोफ़ाइल</string>
+    <string name="activation_code">सक्रियण कोड (Activation Code)</string>
+    <string name="activation_status">सक्रियण स्थिति</string>
+    <string name="student_account_activated">छात्र खाता पूरी तरह से सक्रिय है।</string>
+    <string name="simulate_activation">छात्र सक्रियण का परीक्षण करें</string>
+    <string name="academic_hostel_details">अकादमिक और छात्रावास विवरण</string>
+    <string name="hostel_name">छात्रावास का नाम</string>
+    <string name="room_and_floor">कमरा और मंजिल</string>
+    <string name="course_and_branch">पाठ्यक्रम और शाखा</string>
+    <string name="academic_year">शैक्षणिक वर्ष</string>
+    <string name="email_title">ईमेल पता</string>
+    <string name="phone_number">फोन नंबर</string>
+    <string name="add_student">छात्र जोड़ें</string>
+    <string name="full_name">पूरा नाम *</string>
+    <string name="roll_number">रोल नंबर *</string>
+    <string name="course">पाठ्यक्रम *</string>
+    <string name="branch">शाखा / विभाग *</string>
+    <string name="year">शैक्षणिक वर्ष *</string>
+    <string name="room_number">कमरा नंबर *</string>
+    <string name="floor">मंजिल *</string>
+
+    <!-- Import Students -->
+    <string name="import_students">छात्र आयात करें</string>
+    <string name="import_students_subtitle">एक्सेल फाइल (.xlsx / .xls) द्वारा आयात करें</string>
+    <string name="how_to_import">छात्र आयात कैसे करें</string>
+    <string name="import_guide_desc">अपने छात्रावास की छात्र सूची वाली एक एक्सेल फ़ाइल (.xlsx / .xls) अपलोड करें। आवश्यक कॉलम:</string>
+    <string name="required_columns_bullet">• आवश्यक: छात्र का नाम | रोल नंबर | कमरा नंबर | मंजिल\n• वैकल्पिक: फोन नंबर | ईमेल | पाठ्यक्रम | शाखा | शैक्षणिक वर्ष</string>
+    <string name="download_excel_template">एक्सेल टेम्पलेट डाउनलोड करें</string>
+    <string name="select_excel_spreadsheet">एक्सेल स्प्रेडशीट चुनें</string>
+    <string name="no_file_selected">कोई फ़ाइल नहीं चुनी गई</string>
+    <string name="select_file">फ़ाइल चुनें</string>
+    <string name="change_file">बदलें</string>
+    <string name="parsing_excel">एक्सेल फ़ाइल पढ़ी जा रही है...</string>
+    <string name="valid_rows">वैध पंक्तियाँ</string>
+    <string name="invalid_rows">अमान्य पंक्तियाँ</string>
+    <string name="student_preview">छात्र पूर्वावलोकन</string>
+    <string name="confirm_import">पुष्टि करें और छात्र आयात करें</string>
+
+    <!-- Room Management & Details -->
+    <string name="manage_rooms">कमरा प्रबंधन</string>
+    <string name="room_details">कमरा विवरण</string>
+    <string name="filter_by_floor">मंजिल के अनुसार फ़िल्टर करें</string>
+    <string name="occupied_slots">भरे हुए स्थान</string>
+    <string name="open_slots">खाली स्थान</string>
+    <string name="create_new_room">नया कमरा बनाएं</string>
+    <string name="edit_room">कमरा संपादित करें</string>
+    <string name="manage_inmates">कमरे के छात्र</string>
+    <string name="capacity">क्षमता</string>
+    <string name="occupied">भरा हुआ</string>
+    <string name="available">उपलब्ध</string>
+    <string name="room_full">पूर्ण भरा हुआ</string>
+    <string name="assign_student">छात्र आवंटित करें</string>
+    <string name="current_inmates">वर्तमान छात्र</string>
+    <string name="no_inmates_assigned">कोई छात्र आवंटित नहीं है</string>
+    <string name="move_room">कमरा बदलें</string>
+    <string name="remove_from_room">कमरे से हटाएं?</string>
+
+    <!-- Attendance Management -->
+    <string name="attendance_management">उपस्थिति प्रबंधन</string>
+    <string name="start_attendance">लाइव रोल कॉल शुरू करें</string>
+    <string name="attendance_schedule">उपस्थिति समय-सारणी</string>
+    <string name="schedule_subtitle">सुबह और शाम की रोल कॉल समय सीमा कॉन्फ़िगर करें</string>
+    <string name="live_attendance">लाइव उपस्थिति</string>
+    <string name="attendance_history">उपस्थिति इतिहास</string>
+    <string name="mark_present">उपस्थित दर्ज करें</string>
+    <string name="mark_absent">अनुपस्थित दर्ज करें</string>
+    <string name="attendance_saved">उपस्थिति सफलतापूर्वक सहेजी गई!</string>
+    <string name="close_session">सत्र समाप्त करें</string>
+
+    <!-- Notices -->
+    <string name="notices">सूचनाएं</string>
+    <string name="create_notice">सूचना बनाएं</string>
+    <string name="notice_title">सूचना शीर्षक *</string>
+    <string name="notice_content">सूचना संदेश / सामग्री *</string>
+    <string name="publish_notice">सूचना प्रकाशित करें</string>
+    <string name="category">श्रेणी</string>
+
+    <!-- Mess Menu & Contacts -->
+    <string name="mess_menu">मेस मेनू</string>
+    <string name="breakfast">नाश्ता</string>
+    <string name="lunch">दोपहर का भोजन</string>
+    <string name="dinner">रात का भोजन</string>
+    <string name="special_note">विशेष नोट</string>
+    <string name="hostel_contacts">छात्रावास संपर्क</string>
+    <string name="add_contact">संपर्क जोड़ें</string>
+    <string name="emergency_contact">आपातकालीन संपर्क</string>
+
+    <!-- More & Settings -->
+    <string name="more">अधिक</string>
+    <string name="hostel_tools_account">छात्रावास उपकरण और खाता</string>
+    <string name="setup_and_management">सेटअप और प्रबंधन</string>
+    <string name="hostel_services">छात्रावास सेवाएं</string>
+    <string name="account_and_system">खाता और प्रणाली</string>
+    <string name="student_management">छात्र प्रबंधन</string>
+    <string name="student_management_sub">छात्र सूची और एक्टिवेशन कोड आयात करें</string>
+    <string name="room_management">कमरा प्रबंधन</string>
+    <string name="room_management_sub">कमरे, मंजिल आवंटन और क्षमता</string>
+    <string name="hostel_overview">छात्रावास अवलोकन</string>
+    <string name="hostel_overview_sub">छात्रावास विवरण, स्थान और कुल क्षमता</string>
+    <string name="mess_menu_schedule">मेस मेनू समय-सारणी</string>
+    <string name="mess_menu_sub">दैनिक नाश्ता, दोपहर और रात का खाना</string>
+    <string name="contacts_sub">निर्देशिका और आपातकालीन नंबर</string>
+    <string name="reports_and_feedback">छात्र रिपोर्ट और प्रतिक्रिया</string>
+    <string name="reports_sub">छात्र शिकायतें और सुझाव</string>
+    <string name="warden_profile">वार्डन प्रोफ़ाइल</string>
+    <string name="profile_sub">व्यक्तिगत विवरण और फोन नंबर</string>
+    <string name="app_settings">ऐप सेटिंग्स और प्राथमिकताएं</string>
+    <string name="settings_sub">दिखावट और खाता नियंत्रण</string>
+    <string name="help_support">सहायता और समर्थन</string>
+    <string name="help_sub">तकनीकी सहायता और प्रतिक्रिया</string>
+    <string name="about_veda">वेदा के बारे में</string>
+    <string name="about_sub">ऐप संस्करण और प्रोजेक्ट विवरण</string>
+    <string name="theme">थीम</string>
+    <string name="theme_system">सिस्टम डिफ़ॉल्ट</string>
+    <string name="theme_light">लाइट थीम</string>
+    <string name="theme_dark">डार्क थीम</string>
+
+    <!-- Plurals & Dynamic Resources -->
+    <plurals name="students_count">
+        <item quantity="one">%1$d छात्र</item>
+        <item quantity="other">%1$d छात्र</item>
+    </plurals>
+    <plurals name="open_slots_count">
+        <item quantity="one">%1$d खाली स्थान</item>
+        <item quantity="other">%1$d खाली स्थान</item>
+    </plurals>
+</resources>

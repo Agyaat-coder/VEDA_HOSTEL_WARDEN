@@ -9,6 +9,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.compose.ui.platform.LocalContext
 import com.devesh.vedahostelwarden.ui.screens.attendance.*
 import com.devesh.vedahostelwarden.ui.screens.auth.LoginScreen
 import com.devesh.vedahostelwarden.ui.screens.auth.SplashScreen
@@ -17,6 +18,7 @@ import com.devesh.vedahostelwarden.ui.screens.more.*
 import com.devesh.vedahostelwarden.ui.screens.notices.CreateNoticeScreen
 import com.devesh.vedahostelwarden.ui.screens.students.ActivationCodeScreen
 import com.devesh.vedahostelwarden.ui.screens.students.AddStudentScreen
+import com.devesh.vedahostelwarden.ui.screens.students.ImportStudentsScreen
 import com.devesh.vedahostelwarden.ui.screens.students.StudentDetailsScreen
 import com.devesh.vedahostelwarden.viewmodel.*
 
@@ -25,14 +27,15 @@ fun AppNavHost(
     authViewModel: AuthViewModel = viewModel(),
     dashboardViewModel: DashboardViewModel = viewModel(),
     studentViewModel: StudentViewModel = viewModel(),
+    importStudentViewModel: ImportStudentViewModel = viewModel(),
     attendanceViewModel: AttendanceViewModel = viewModel(),
     hostelViewModel: HostelViewModel = viewModel(),
     noticeViewModel: NoticeViewModel = viewModel(),
     messMenuViewModel: MessMenuViewModel = viewModel(),
     profileViewModel: ProfileViewModel = viewModel()
 ) {
+    val context = LocalContext.current
     val rootNavController = rememberNavController()
-    val isAuthenticated by authViewModel.isAuthenticated.collectAsState()
 
     NavHost(
         navController = rootNavController,
@@ -41,15 +44,19 @@ fun AppNavHost(
         composable(ScreenRoute.Splash.route) {
             SplashScreen(
                 authViewModel = authViewModel,
-                onNavigateNext = {
-                    if (isAuthenticated) {
-                        rootNavController.navigate(ScreenRoute.Main.route) {
-                            popUpTo(ScreenRoute.Splash.route) { inclusive = true }
-                        }
-                    } else {
-                        rootNavController.navigate(ScreenRoute.Login.route) {
-                            popUpTo(ScreenRoute.Splash.route) { inclusive = true }
-                        }
+                onNavigateToLogin = {
+                    rootNavController.navigate(ScreenRoute.Login.route) {
+                        popUpTo(ScreenRoute.Splash.route) { inclusive = true }
+                    }
+                },
+                onNavigateToDashboard = {
+                    rootNavController.navigate(ScreenRoute.Main.route) {
+                        popUpTo(ScreenRoute.Splash.route) { inclusive = true }
+                    }
+                },
+                onNavigateToCreateHostel = {
+                    rootNavController.navigate(ScreenRoute.CreateHostel.route) {
+                        popUpTo(ScreenRoute.Splash.route) { inclusive = true }
                     }
                 }
             )
@@ -59,8 +66,15 @@ fun AppNavHost(
             LoginScreen(
                 authViewModel = authViewModel,
                 onLoginSuccess = {
-                    rootNavController.navigate(ScreenRoute.Main.route) {
-                        popUpTo(ScreenRoute.Login.route) { inclusive = true }
+                    val hostelId = authViewModel.currentWarden.value?.hostelId
+                    if (hostelId.isNullOrBlank()) {
+                        rootNavController.navigate(ScreenRoute.CreateHostel.route) {
+                            popUpTo(ScreenRoute.Login.route) { inclusive = true }
+                        }
+                    } else {
+                        rootNavController.navigate(ScreenRoute.Main.route) {
+                            popUpTo(ScreenRoute.Login.route) { inclusive = true }
+                        }
                     }
                 }
             )
@@ -85,14 +99,17 @@ fun AppNavHost(
                 onNavigateToAddStudent = {
                     rootNavController.navigate(ScreenRoute.AddStudent.route)
                 },
+                onNavigateToImportStudents = {
+                    rootNavController.navigate(ScreenRoute.ImportStudents.route)
+                },
                 onNavigateToStudentDetails = { studentId ->
                     rootNavController.navigate(ScreenRoute.StudentDetails.createRoute(studentId))
                 },
                 onNavigateToCreateSession = {
-                    rootNavController.navigate(ScreenRoute.CreateAttendanceSession.route)
+                    rootNavController.navigate(ScreenRoute.AttendanceSchedule.route)
                 },
                 onNavigateToLiveAttendance = { sessionId ->
-                    rootNavController.navigate(ScreenRoute.LiveAttendance.createRoute(sessionId))
+                    rootNavController.navigate(ScreenRoute.AttendanceDetail.createRoute(sessionId))
                 },
                 onNavigateToAttendanceHistory = {
                     rootNavController.navigate(ScreenRoute.AttendanceHistory.route)
@@ -139,8 +156,30 @@ fun AppNavHost(
         composable(ScreenRoute.CreateHostel.route) {
             CreateHostelScreen(
                 hostelViewModel = hostelViewModel,
-                onNavigateBack = { rootNavController.popBackStack() },
-                onHostelCreated = { rootNavController.popBackStack() }
+                onNavigateBack = {
+                    val currentHId = authViewModel.currentWarden.value?.hostelId
+                    if (currentHId.isNullOrBlank()) {
+                        authViewModel.logout(context) {
+                            rootNavController.navigate(ScreenRoute.Login.route) {
+                                popUpTo(ScreenRoute.CreateHostel.route) { inclusive = true }
+                            }
+                        }
+                    } else {
+                        rootNavController.popBackStack()
+                    }
+                },
+                onNavigateToLogin = {
+                    authViewModel.logout(context) {
+                        rootNavController.navigate(ScreenRoute.Login.route) {
+                            popUpTo(ScreenRoute.CreateHostel.route) { inclusive = true }
+                        }
+                    }
+                },
+                onHostelCreated = {
+                    rootNavController.navigate(ScreenRoute.Main.route) {
+                        popUpTo(ScreenRoute.CreateHostel.route) { inclusive = true }
+                    }
+                }
             )
         }
 
@@ -175,6 +214,14 @@ fun AppNavHost(
             )
         }
 
+        composable(ScreenRoute.ImportStudents.route) {
+            ImportStudentsScreen(
+                importViewModel = importStudentViewModel,
+                onNavigateBack = { rootNavController.popBackStack() },
+                onImportDone = { rootNavController.popBackStack() }
+            )
+        }
+
         composable(
             route = ScreenRoute.ActivationCode.route,
             arguments = listOf(navArgument("studentId") { type = NavType.StringType })
@@ -187,29 +234,18 @@ fun AppNavHost(
             )
         }
 
-        composable(ScreenRoute.CreateAttendanceSession.route) {
-            CreateAttendanceSessionScreen(
-                attendanceViewModel = attendanceViewModel,
-                onNavigateBack = { rootNavController.popBackStack() },
-                onSessionCreated = {
-                    val active = attendanceViewModel.activeSession.value
-                    if (active != null) {
-                        rootNavController.navigate(ScreenRoute.LiveAttendance.createRoute(active.sessionId)) {
-                            popUpTo(ScreenRoute.CreateAttendanceSession.route) { inclusive = true }
-                        }
-                    } else {
-                        rootNavController.popBackStack()
-                    }
-                }
+        composable(ScreenRoute.AttendanceSchedule.route) {
+            AttendanceScheduleScreen(
+                onNavigateBack = { rootNavController.popBackStack() }
             )
         }
 
         composable(
-            route = ScreenRoute.LiveAttendance.route,
+            route = ScreenRoute.AttendanceDetail.route,
             arguments = listOf(navArgument("sessionId") { type = NavType.StringType })
         ) { backStackEntry ->
             val sessionId = backStackEntry.arguments?.getString("sessionId") ?: ""
-            LiveAttendanceScreen(
+            AttendanceDetailScreen(
                 sessionId = sessionId,
                 attendanceViewModel = attendanceViewModel,
                 onNavigateBack = { rootNavController.popBackStack() }
@@ -219,6 +255,9 @@ fun AppNavHost(
         composable(ScreenRoute.AttendanceHistory.route) {
             AttendanceHistoryScreen(
                 attendanceViewModel = attendanceViewModel,
+                onSessionClick = { sessionId ->
+                    rootNavController.navigate(ScreenRoute.AttendanceDetail.createRoute(sessionId))
+                },
                 onNavigateBack = { rootNavController.popBackStack() }
             )
         }
@@ -246,7 +285,27 @@ fun AppNavHost(
         composable(ScreenRoute.ManageRooms.route) {
             ManageRoomsScreen(
                 hostelViewModel = hostelViewModel,
-                onNavigateBack = { rootNavController.popBackStack() }
+                studentViewModel = studentViewModel,
+                onNavigateBack = { rootNavController.popBackStack() },
+                onNavigateToRoomDetails = { roomId ->
+                    rootNavController.navigate(ScreenRoute.RoomDetails.createRoute(roomId))
+                }
+            )
+        }
+
+        composable(
+            route = ScreenRoute.RoomDetails.route,
+            arguments = listOf(navArgument("roomId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val roomId = backStackEntry.arguments?.getString("roomId") ?: ""
+            RoomDetailsScreen(
+                roomId = roomId,
+                hostelViewModel = hostelViewModel,
+                studentViewModel = studentViewModel,
+                onNavigateBack = { rootNavController.popBackStack() },
+                onNavigateToStudentDetails = { studentId ->
+                    rootNavController.navigate(ScreenRoute.StudentDetails.createRoute(studentId))
+                }
             )
         }
 
@@ -265,7 +324,25 @@ fun AppNavHost(
         }
 
         composable(ScreenRoute.Reports.route) {
+            val supportViewModel: SupportViewModel = viewModel()
             ReportsScreen(
+                supportViewModel = supportViewModel,
+                onNavigateBack = { rootNavController.popBackStack() },
+                onNavigateToReportDetails = { reportId ->
+                    rootNavController.navigate(ScreenRoute.ReportDetails.createRoute(reportId))
+                }
+            )
+        }
+
+        composable(
+            route = ScreenRoute.ReportDetails.route,
+            arguments = listOf(navArgument("reportId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val reportId = backStackEntry.arguments?.getString("reportId") ?: ""
+            val supportViewModel: SupportViewModel = viewModel()
+            ReportDetailsScreen(
+                reportId = reportId,
+                supportViewModel = supportViewModel,
                 onNavigateBack = { rootNavController.popBackStack() }
             )
         }
@@ -279,7 +356,18 @@ fun AppNavHost(
 
         composable(ScreenRoute.Settings.route) {
             SettingsScreen(
-                onNavigateBack = { rootNavController.popBackStack() }
+                profileViewModel = profileViewModel,
+                authViewModel = authViewModel,
+                onNavigateToProfile = { rootNavController.navigate(ScreenRoute.Profile.route) },
+                onNavigateToEditHostel = { rootNavController.navigate(ScreenRoute.EditHostel.route) },
+                onNavigateToAttendanceSchedule = { rootNavController.navigate(ScreenRoute.AttendanceSchedule.route) },
+                onNavigateToAbout = { rootNavController.navigate(ScreenRoute.AboutVeda.route) },
+                onNavigateBack = { rootNavController.popBackStack() },
+                onLoggedOut = {
+                    rootNavController.navigate(ScreenRoute.Login.route) {
+                        popUpTo(ScreenRoute.Main.route) { inclusive = true }
+                    }
+                }
             )
         }
 

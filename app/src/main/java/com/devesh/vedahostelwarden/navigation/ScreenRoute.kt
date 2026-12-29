@@ -18,10 +18,15 @@ sealed class ScreenRoute(val route: String) {
         fun createRoute(studentId: String) = "student_details/$studentId"
     }
     object AddStudent : ScreenRoute("add_student")
+    object ImportStudents : ScreenRoute("import_students")
     object ActivationCode : ScreenRoute("activation_code/{studentId}") {
         fun createRoute(studentId: String) = "activation_code/$studentId"
     }
     object CreateAttendanceSession : ScreenRoute("create_attendance_session")
+    object AttendanceSchedule : ScreenRoute("attendance_schedule")
+    object AttendanceDetail : ScreenRoute("attendance_detail/{sessionId}") {
+        fun createRoute(sessionId: String) = "attendance_detail/$sessionId"
+    }
     object LiveAttendance : ScreenRoute("live_attendance/{sessionId}") {
         fun createRoute(sessionId: String) = "live_attendance/$sessionId"
     }
@@ -31,9 +36,15 @@ sealed class ScreenRoute(val route: String) {
     object CreateHostel : ScreenRoute("create_hostel")
     object EditHostel : ScreenRoute("edit_hostel")
     object ManageRooms : ScreenRoute("manage_rooms")
+    object RoomDetails : ScreenRoute("room_details/{roomId}") {
+        fun createRoute(roomId: String) = "room_details/$roomId"
+    }
     object Contacts : ScreenRoute("contacts")
     object MessMenu : ScreenRoute("mess_menu")
     object Reports : ScreenRoute("reports")
+    object ReportDetails : ScreenRoute("report_details/{reportId}") {
+        fun createRoute(reportId: String) = "report_details/$reportId"
+    }
     object Profile : ScreenRoute("profile")
     object Settings : ScreenRoute("settings")
     object HelpFeedback : ScreenRoute("help_feedback")

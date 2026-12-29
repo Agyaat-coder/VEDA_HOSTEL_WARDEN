@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "VEDA HOSTEL WARDEN"
+rootProject.name = "VEDA Smart Warden"
 include(":app")
