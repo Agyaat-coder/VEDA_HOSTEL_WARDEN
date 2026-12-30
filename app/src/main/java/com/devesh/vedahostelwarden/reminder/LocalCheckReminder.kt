@@ -17,22 +17,48 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.google.firebase.auth.FirebaseAuth
 import com.devesh.vedahostelwarden.MainActivity
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.TimeUnit
 
 object LocalCheckReminder {
     private const val WORK = "veda_inactivity_reminder"
     private const val PREFS = "veda_inactivity_reminder"
     private const val WAIT_MS = 4 * 60 * 60 * 1000L
+    private const val KEY_ENABLED = "enabled"
+
+    private val _enabled = MutableStateFlow(true)
+    val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
+
+    fun init(context: Context) {
+        _enabled.value = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_ENABLED, true)
+    }
+
+    @Synchronized
+    fun setEnabled(context: Context, enabled: Boolean) {
+        _enabled.value = enabled
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_ENABLED, enabled).apply()
+        if (!enabled) {
+            WorkManager.getInstance(context).cancelUniqueWork(WORK)
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .remove("uid").remove("token").apply()
+            (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(42109)
+        }
+    }
 
     @Synchronized
     fun onOpened(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("uid").remove("token").apply()
         WorkManager.getInstance(context).cancelUniqueWork(WORK)
         (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(42109)
     }
 
     @Synchronized
     fun onClosed(context: Context) {
+        if (!context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, true)) return
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
         val token = java.util.UUID.randomUUID().toString()
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
