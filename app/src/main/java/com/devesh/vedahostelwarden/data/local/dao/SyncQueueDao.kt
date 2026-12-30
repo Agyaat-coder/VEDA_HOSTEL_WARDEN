@@ -16,6 +16,9 @@ interface SyncQueueDao {
     @Query("SELECT COUNT(*) FROM sync_queue")
     fun getPendingCountFlow(): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM sync_queue WHERE retryCount >= 5")
+    fun getFailedCountFlow(): Flow<Int>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSyncItem(item: SyncQueueEntity): Long
 
