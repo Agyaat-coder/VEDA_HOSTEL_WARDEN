@@ -232,17 +232,17 @@ fun SettingsScreen(
             VedaSectionHeader(title = "Notifications")
 
             VedaCard(backgroundColor = MaterialTheme.colorScheme.raisedSurface) {
-                if (!hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    SettingsOptionItem(
-                        title = "Enable Notifications",
-                        subtitle = "Allow alerts for new students, reports, and feedback",
-                        icon = Icons.Filled.NotificationsActive,
-                        onClick = {
+                SettingsOptionItem(
+                    title = if (hasNotifPermission) "Android notifications enabled" else "Enable Android notifications",
+                    subtitle = if (hasNotifPermission) "VEDA can display alerts allowed by your preferences." else "Android is blocking VEDA alerts. Tap to grant notification permission.",
+                    icon = if (hasNotifPermission) Icons.Filled.NotificationsActive else Icons.Filled.NotificationsOff,
+                    onClick = {
+                        if (!hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                }
+                    }
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 NotificationToggleItem(
                     title = "New Student Joins",
                     subtitle = "Alert when a student joins with the hostel code",
