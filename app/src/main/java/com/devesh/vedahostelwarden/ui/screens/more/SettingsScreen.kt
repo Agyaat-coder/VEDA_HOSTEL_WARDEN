@@ -27,6 +27,7 @@ import androidx.core.content.ContextCompat
 import com.devesh.vedahostelwarden.data.repository.ThemeMode
 import com.devesh.vedahostelwarden.data.repository.UserPreferencesRepository
 import com.devesh.vedahostelwarden.data.repository.WardenNotificationPreferences
+import com.devesh.vedahostelwarden.reminder.LocalCheckReminder
 import com.devesh.vedahostelwarden.ui.components.*
 import com.devesh.vedahostelwarden.ui.theme.*
 import com.devesh.vedahostelwarden.viewmodel.AuthViewModel
@@ -209,6 +210,7 @@ fun SettingsScreen(
             val newStudentAlerts by WardenNotificationPreferences.newStudentJoinedEnabled.collectAsState()
             val supportReportAlerts by WardenNotificationPreferences.supportReportsEnabled.collectAsState()
             val feedbackAlerts by WardenNotificationPreferences.studentFeedbackEnabled.collectAsState()
+            val checkReminderEnabled by LocalCheckReminder.enabled.collectAsState()
             var hasNotifPermission by remember {
                 mutableStateOf(
                     Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -260,6 +262,14 @@ fun SettingsScreen(
                     icon = Icons.Filled.RateReview,
                     checked = feedbackAlerts,
                     onCheckedChange = { WardenNotificationPreferences.setStudentFeedback(context, it) }
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                NotificationToggleItem(
+                    title = "Check VEDA Reminder",
+                    subtitle = "A local reminder after four hours away from the app",
+                    icon = Icons.Filled.Notifications,
+                    checked = checkReminderEnabled,
+                    onCheckedChange = { LocalCheckReminder.setEnabled(context, it) }
                 )
             }
 
