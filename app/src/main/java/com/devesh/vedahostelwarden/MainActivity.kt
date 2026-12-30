@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
         notification.value = intent
         enableEdgeToEdge()
         WardenNotificationPreferences.init(applicationContext)
+        com.devesh.vedahostelwarden.reminder.LocalCheckReminder.init(applicationContext)
         WardenNotificationManager.createNotificationChannels(applicationContext)
         requestNotificationPermissionIfNeeded()
         com.devesh.vedahostelwarden.data.repository.RepositoryProvider.init(applicationContext)
