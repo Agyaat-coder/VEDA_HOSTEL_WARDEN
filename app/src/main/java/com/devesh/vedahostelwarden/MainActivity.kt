@@ -81,6 +81,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        com.devesh.vedahostelwarden.reminder.LocalCheckReminder.onOpened(applicationContext)
+    }
+
+    override fun onStop() {
+        com.devesh.vedahostelwarden.reminder.LocalCheckReminder.onClosed(applicationContext)
+        super.onStop()
+    }
+
     private fun requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(

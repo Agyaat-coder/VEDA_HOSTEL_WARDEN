@@ -1,5 +1,5 @@
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { collection, doc, documentId, getDocFromServer, getDocsFromServer, limit, orderBy, query,
+import { collection, deleteDoc, doc, documentId, getDocFromServer, getDocsFromServer, limit, orderBy, query,
   serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ const env = await initializeTestEnvironment({
 });
 const user = uid => env.authenticatedContext(uid, { firebase: { sign_in_provider: 'password' } }).firestore();
 const h = 'test-hostel-a', other = 'test-hostel-b', sid = 'test-student-a';
-const wd = 'test-warden-a', outsider = 'test-student-b';
+const wd = 'test-warden-a', outsider = 'test-student-b', peer = 'test-student-c';
 const dateParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
@@ -34,7 +34,7 @@ try {
     await setDoc(doc(db,'wardens',wd),{role:'warden',hostelId:h});
     await setDoc(doc(db,'hostels',h),{createdBy:wd});
     await setDoc(doc(db,'hostels',other),{createdBy:'test-warden-b'});
-    for (const [uid, hostelId] of [[sid,h],[outsider,other]]) {
+    for (const [uid, hostelId] of [[sid,h],[outsider,other],[peer,h]]) {
       await setDoc(doc(db,'studentUsers',uid),{studentUid:uid,studentId:uid,hostelId,isActivated:true,isActive:true});
       await setDoc(doc(db,'hostels',hostelId,'students',uid),{studentId:uid,studentUid:uid,hostelId,
         activated:true,isActivated:true,isActive:true,deactivated:false,activationStatus:'ACTIVATED'});
@@ -43,6 +43,41 @@ try {
       morningStart:from,morningEnd:to,eveningStart:from,eveningEnd:to,timezone:'Asia/Kolkata'});
   });
   const s=user(sid), w=user(wd), x=user(outsider);
+  const p = user(peer);
+  const assignment = db => doc(db,'hostels',h,'messCommittee','editor');
+  const menu = (db,day='MONDAY',hostel=h) => doc(db,'hostels',hostel,'messMenus',day);
+  const menuData = (uid=sid,day='MONDAY') => ({menuId:day,dayOfWeek:day,hostelId:h,
+    breakfast:'Poha',lunch:'Dal',dinner:'Rice',specialNote:'',isPublished:false,
+    createdBy:uid,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  await assertFails(setDoc(assignment(s),{studentId:sid,studentUid:sid}));
+  await assertFails(setDoc(assignment(w),{studentId:outsider,studentUid:outsider}));
+  await assertFails(setDoc(assignment(w),{studentId:sid,studentUid:peer}));
+  await assertSucceeds(setDoc(assignment(w),{studentId:sid,studentUid:sid}));
+  await assertSucceeds(getDocFromServer(assignment(s)));
+  await assertFails(getDocFromServer(assignment(x)));
+  await assertSucceeds(getDocFromServer(menu(s)));
+  await assertFails(setDoc(menu(p),menuData(peer)));
+  await assertFails(setDoc(menu(s,'FAKE'),menuData(sid,'FAKE')));
+  await assertFails(setDoc(menu(s,'MONDAY',other),menuData()));
+  await assertFails(setDoc(menu(s),{...menuData(),unrelated:true}));
+  await assertSucceeds(setDoc(menu(s),menuData()));
+  await assertFails(getDocFromServer(menu(p)));
+  await assertFails(updateDoc(menu(s),{createdBy:peer,updatedAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(menu(s),{isPublished:true,updatedAt:serverTimestamp()}));
+  await assertSucceeds(getDocFromServer(menu(p)));
+  await assertSucceeds(getDocsFromServer(query(collection(p,'hostels',h,'messMenus'),where('isPublished','==',true))));
+  await assertFails(getDocsFromServer(collection(p,'hostels',h,'messMenus')));
+  await assertFails(deleteDoc(menu(p)));
+  await assertSucceeds(setDoc(assignment(w),{studentId:peer,studentUid:peer}));
+  await assertFails(updateDoc(menu(s),{dinner:'Old editor',updatedAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(menu(p),{dinner:'New editor',updatedAt:serverTimestamp()}));
+  await assertSucceeds(deleteDoc(menu(p)));
+  await assertSucceeds(setDoc(menu(w),menuData(wd)));
+  await assertSucceeds(deleteDoc(assignment(w)));
+  await assertFails(deleteDoc(menu(p)));
+  await assertSucceeds(deleteDoc(menu(w)));
+  await assertSucceeds(setDoc(assignment(w),{studentId:sid,studentUid:sid}));
+  console.log('PASS mess editor assignment, draft privacy, publish, revoke, replacement, deletion, warden access and tenant isolation');
   // The scoped direct listener uses the same get permission for an as-yet missing record.
   const missing = await assertSucceeds(getDocFromServer(record(s)));
   assert.equal(missing.exists(),false);
@@ -68,6 +103,8 @@ try {
   });
   await assertFails(getDocFromServer(record(s)));
   await assertFails(getDocFromServer(doc(s,'hostels',h,'students',sid)));
+  await assertFails(setDoc(menu(s),menuData()));
+  await assertFails(setDoc(assignment(w),{studentId:sid,studentUid:sid}));
   console.log('PASS direct read/create, first-write-wins, invalid IDs/timestamps, tenant isolation, bounded queries, warden correction, revocation');
 } finally {
   await env.cleanup();

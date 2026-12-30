@@ -307,7 +307,11 @@ fun AppNavHost(
         }
 
         composable(ScreenRoute.MessMenu.route) {
+            val warden = authViewModel.currentWarden.collectAsState().value
+            val students = studentViewModel.students.collectAsState().value
             MessMenuScreen(
+                hostelId = warden?.hostelId.orEmpty(),
+                students = students,
                 messMenuViewModel = messMenuViewModel,
                 onNavigateBack = { rootNavController.popBackStack() }
             )

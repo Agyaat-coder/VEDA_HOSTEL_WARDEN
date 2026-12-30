@@ -50,6 +50,8 @@ val DAY_DISPLAY_NAMES = mapOf(
 @Composable
 fun MessMenuScreen(
     messMenuViewModel: MessMenuViewModel,
+    hostelId: String,
+    students: List<com.devesh.vedahostelwarden.data.model.Student>,
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -83,6 +85,7 @@ fun MessMenuScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(VedaSpacing.sectionSpacing)
         ) {
+            item { MessCommitteeCard(hostelId, students) }
             // Day Selector Pills Row
             item {
                 VedaSectionHeader(title = "Weekly Schedule")

@@ -500,15 +500,68 @@ service cloud.firestore {
         allow delete: if isHostelWarden(hostelId);
       }
 
-      // Mess Menus (Students read ONLY published menus)
+      // Single, warden-managed editor assignment; access is bound to the active UID and roster.
+      function isMessEditor() {
+        return isActiveStudentOfHostel(hostelId) &&
+          exists(/databases/$(database)/documents/hostels/$(hostelId)/messCommittee/editor) &&
+          get(/databases/$(database)/documents/hostels/$(hostelId)/messCommittee/editor).data.studentId == getStudentMapping().studentId &&
+          get(/databases/$(database)/documents/hostels/$(hostelId)/messCommittee/editor).data.studentUid == request.auth.uid;
+      }
+
+      match /messCommittee/{assignmentId} {
+        allow get: if assignmentId == 'editor' &&
+          (isHostelWarden(hostelId) || isActiveStudentOfHostel(hostelId));
+        allow list: if false;
+        allow create, update: if assignmentId == 'editor' && isHostelWarden(hostelId) &&
+          request.resource.data.keys().hasOnly(['studentId', 'studentUid']) &&
+          request.resource.data.studentId is string &&
+          request.resource.data.studentUid is string &&
+          request.resource.data.studentUid.size() > 0 &&
+          exists(studentDocPath(hostelId, request.resource.data.studentId)) &&
+          get(studentDocPath(hostelId, request.resource.data.studentId)).data.studentUid == request.resource.data.studentUid &&
+          get(/databases/$(database)/documents/studentUsers/$(request.resource.data.studentUid)).data.hostelId == hostelId &&
+          get(/databases/$(database)/documents/studentUsers/$(request.resource.data.studentUid)).data.studentId == request.resource.data.studentId &&
+          get(/databases/$(database)/documents/studentUsers/$(request.resource.data.studentUid)).data.isActivated == true &&
+          (!('isActive' in get(/databases/$(database)/documents/studentUsers/$(request.resource.data.studentUid)).data) ||
+            get(/databases/$(database)/documents/studentUsers/$(request.resource.data.studentUid)).data.isActive == true) &&
+          (get(studentDocPath(hostelId, request.resource.data.studentId)).data.activated == true ||
+            get(studentDocPath(hostelId, request.resource.data.studentId)).data.isActivated == true) &&
+          (!('isActive' in get(studentDocPath(hostelId, request.resource.data.studentId)).data) ||
+            get(studentDocPath(hostelId, request.resource.data.studentId)).data.isActive == true) &&
+          (!('deactivated' in get(studentDocPath(hostelId, request.resource.data.studentId)).data) ||
+            get(studentDocPath(hostelId, request.resource.data.studentId)).data.deactivated != true);
+        allow delete: if assignmentId == 'editor' && isHostelWarden(hostelId);
+      }
+
+      // Ordinary students still see only published menus; editor may get any canonical day.
       match /messMenus/{menuId} {
-        allow read: if isHostelWarden(hostelId) || (
-          isActiveStudentOfHostel(hostelId) &&
-          resource.data.isPublished == true
+        function canonicalDay() {
+          return menuId in ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+        }
+        function validEditorMenu() {
+          let d = request.resource.data;
+          return canonicalDay() && d.menuId == menuId && d.dayOfWeek == menuId &&
+            d.hostelId == hostelId && d.isPublished is bool &&
+            d.breakfast is string && d.breakfast.size() <= 2000 &&
+            d.lunch is string && d.lunch.size() <= 2000 &&
+            d.dinner is string && d.dinner.size() <= 2000 &&
+            d.specialNote is string && d.specialNote.size() <= 2000 &&
+            d.updatedAt == request.time;
+        }
+        allow get, list: if isHostelWarden(hostelId) || (
+          isActiveStudentOfHostel(hostelId) && resource.data.isPublished == true
         );
-        allow create, update: if isHostelWarden(hostelId) &&
-          (!('hostelId' in request.resource.data) || request.resource.data.hostelId == hostelId);
-        allow delete: if isHostelWarden(hostelId);
+        allow get: if canonicalDay() && isMessEditor();
+        allow create: if (isHostelWarden(hostelId) &&
+          (!('hostelId' in request.resource.data) || request.resource.data.hostelId == hostelId)) ||
+          (isMessEditor() && validEditorMenu() &&
+            request.resource.data.keys().hasOnly(['menuId','dayOfWeek','hostelId','breakfast','lunch','dinner','specialNote','isPublished','createdBy','createdAt','updatedAt']) &&
+            request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time);
+        allow update: if (isHostelWarden(hostelId) &&
+          (!('hostelId' in request.resource.data) || request.resource.data.hostelId == hostelId)) ||
+          (isMessEditor() && validEditorMenu() &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['menuId','dayOfWeek','hostelId','breakfast','lunch','dinner','specialNote','isPublished','updatedAt']));
+        allow delete: if isHostelWarden(hostelId) || (canonicalDay() && isMessEditor());
       }
 
       // Attendance Records (Strict IST date, schedule window, deterministic ID, server timestamp)
