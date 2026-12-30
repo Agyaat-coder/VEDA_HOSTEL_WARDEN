@@ -96,6 +96,12 @@ class LocalFirstHostelRepository(private val context: Context) : HostelRepositor
     private val _hostelCodeActive = MutableStateFlow<Boolean?>(null)
     val hostelCodeActive: StateFlow<Boolean?> = _hostelCodeActive.asStateFlow()
 
+    // Reactive Room queue counters; these do not add Firestore reads.
+    val pendingSyncCount: StateFlow<Int> = db.syncQueueDao().getPendingCountFlow()
+        .stateIn(scope, SharingStarted.Eagerly, 0)
+    val failedSyncCount: StateFlow<Int> = db.syncQueueDao().getFailedCountFlow()
+        .stateIn(scope, SharingStarted.Eagerly, 0)
+
     private var hostelListener: ListenerRegistration? = null
     private var roomsListener: ListenerRegistration? = null
     private var contactsListener: ListenerRegistration? = null
