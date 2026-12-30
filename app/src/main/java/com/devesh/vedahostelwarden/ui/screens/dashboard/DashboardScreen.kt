@@ -63,6 +63,9 @@ fun DashboardScreen(
     val currentRecords by dashboardViewModel.currentRecords.collectAsState()
     val liveAttendanceReady by dashboardViewModel.liveAttendanceReady.collectAsState()
     val notices by dashboardViewModel.notices.collectAsState()
+    val rooms by dashboardViewModel.rooms.collectAsState()
+    val schedule by dashboardViewModel.schedule.collectAsState()
+    val contacts by dashboardViewModel.contacts.collectAsState()
     val messMenuList by dashboardViewModel.messMenu.collectAsState()
     val recentActiveNotices = notices.filter { it.isActive }.take(3)
 
@@ -113,7 +116,33 @@ fun DashboardScreen(
                     Button(onClick = onNavigateToCreateHostel) { Text("Create hostel") }
                 }
             }
-        } else if (totalStudentsCount > 0) {
+        } else {
+            val setupTasks = listOf(
+                Triple("Configure attendance schedule", schedule?.isConfigured == true, onNavigateToAttendance),
+                Triple("Add hostel rooms", rooms.isNotEmpty(), onRooms),
+                Triple("Activate student join code", !hostel?.hostelCode.isNullOrBlank() && hostelCodeActive == true, onNavigateToHostelManagement),
+                Triple("Add hostel contacts", contacts.isNotEmpty(), onNavigateToContacts),
+                Triple("Publish a mess menu", messMenuList.any { it.isPublished }, onNavigateToMessMenu)
+            )
+            val remainingTasks = setupTasks.filterNot { it.second }
+            if (remainingTasks.isNotEmpty()) {
+                item {
+                    PremiumGroup("Finish setting up VEDA") {
+                        Text("${setupTasks.size - remainingTasks.size} of ${setupTasks.size} setup steps completed",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(8.dp))
+                        remainingTasks.forEachIndexed { index, task ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(task.first, modifier = Modifier.weight(1f))
+                                TextButton(onClick = task.third) { Text("Set up") }
+                            }
+                            if (index != remainingTasks.lastIndex) HorizontalDivider()
+                        }
+                    }
+                }
+            }
+        }
+        if (hostel != null && totalStudentsCount > 0) {
             item {
                 val live = session?.status == SessionStatus.ACTIVE
                 val title = when (session?.sessionType) {
