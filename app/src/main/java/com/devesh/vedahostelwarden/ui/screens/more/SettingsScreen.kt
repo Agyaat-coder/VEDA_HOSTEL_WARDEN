@@ -20,10 +20,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.provider.Settings
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
 import com.devesh.vedahostelwarden.data.repository.ThemeMode
 import com.devesh.vedahostelwarden.data.repository.UserPreferencesRepository
 import com.devesh.vedahostelwarden.data.repository.WardenNotificationPreferences
@@ -216,17 +219,18 @@ fun SettingsScreen(
             val checkReminderEnabled by LocalCheckReminder.enabled.collectAsState()
             var hasNotifPermission by remember {
                 mutableStateOf(
-                    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                        ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.POST_NOTIFICATIONS
-                        ) == PackageManager.PERMISSION_GRANTED
+                    NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+                        (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                            ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) == PackageManager.PERMISSION_GRANTED)
                 )
             }
             val permissionLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.RequestPermission()
             ) { granted ->
-                hasNotifPermission = granted
+                hasNotifPermission = granted && NotificationManagerCompat.from(context).areNotificationsEnabled()
             }
 
             VedaSectionHeader(title = "Notifications")
@@ -237,8 +241,15 @@ fun SettingsScreen(
                     subtitle = if (hasNotifPermission) "VEDA can display alerts allowed by your preferences." else "Android is blocking VEDA alerts. Tap to grant notification permission.",
                     icon = if (hasNotifPermission) Icons.Filled.NotificationsActive else Icons.Filled.NotificationsOff,
                     onClick = {
-                        if (!hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        if (!hasNotifPermission) {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                )
+                            }
                         }
                     }
                 )
