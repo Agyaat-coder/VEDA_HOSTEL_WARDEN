@@ -148,7 +148,7 @@ object AttendancePdfGenerator {
 
                     val availableHeight = pageHeight - startY - 30f
                     val numRows = studentChunk.size.coerceAtLeast(1) + 1
-                    val rowHeight = (availableHeight / numRows.toFloat()).coerceIn(14f, 19f)
+                    val rowHeight = (availableHeight / numRows.toFloat()).coerceIn(14f, 17.5f)
 
                     // Header Row
                     canvas.drawRect(startX, startY, startX + totalWidth, startY + rowHeight, paintHeaderBg)
@@ -172,6 +172,8 @@ object AttendancePdfGenerator {
 
                     // Student Rows
                     var currentY = startY + rowHeight
+                    var totalPresentForPage = 0
+                    var totalAbsentForPage = 0
                     for (student in studentChunk) {
                         canvas.drawRect(startX, currentY, startX + totalWidth, currentY + rowHeight, paintGrid)
 
@@ -203,6 +205,8 @@ object AttendancePdfGenerator {
                             canvas.drawLine(colX + colWidth, currentY, colX + colWidth, currentY + rowHeight, paintGrid)
                         }
 
+                        totalPresentForPage += presentTotal
+                        totalAbsentForPage += absentTotal
                         val markedTotal = presentTotal + absentTotal
                         val pctText = if (markedTotal > 0) "${(presentTotal * 100) / markedTotal}%" else "—"
                         canvas.drawText("$presentTotal", summaryStartX + summaryColWidth * 0.5f, currentY + rowHeight * 0.68f, paintCell)
@@ -215,6 +219,9 @@ object AttendancePdfGenerator {
                     }
 
                     // Footer and institutional sign-off space
+                    val markedForPage = totalPresentForPage + totalAbsentForPage
+                    val attendanceRate = if (markedForPage > 0) "${(totalPresentForPage * 100) / markedForPage}%" else "—"
+                    canvas.drawText("Monthly summary: Present $totalPresentForPage  |  Absent $totalAbsentForPage  |  Attendance $attendanceRate", startX, pageHeight - 40f, paintFooter)
                     val legend = "Legend: P = Present | A = Absent | — = Not Marked | Timezone: Asia/Kolkata | % = P / (P + A)"
                     canvas.drawText(legend, startX, pageHeight - 12f, paintFooter)
                     canvas.drawText("VEDA Smart Hostel  •  Official Monthly Attendance Register", startX, pageHeight - 28f, paintFooter)
