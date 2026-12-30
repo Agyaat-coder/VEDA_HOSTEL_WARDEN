@@ -66,6 +66,8 @@ fun DashboardScreen(
     val rooms by dashboardViewModel.rooms.collectAsState()
     val schedule by dashboardViewModel.schedule.collectAsState()
     val contacts by dashboardViewModel.contacts.collectAsState()
+    val pendingSync by dashboardViewModel.pendingSyncCount.collectAsState()
+    val failedSync by dashboardViewModel.failedSyncCount.collectAsState()
     val messMenuList by dashboardViewModel.messMenu.collectAsState()
     val recentActiveNotices = notices.filter { it.isActive }.take(3)
 
@@ -108,6 +110,17 @@ fun DashboardScreen(
                 fontSize = 29.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
             Text(SimpleDateFormat("EEEE, dd MMMM", Locale.getDefault()).apply { timeZone = tz }.format(now),
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = .72f))
+        }
+        if (pendingSync > 0) {
+            item {
+                PremiumGroup(if (failedSync > 0) "Sync needs attention" else "Saved locally · waiting to sync") {
+                    Text(
+                        if (failedSync > 0) "$failedSync change(s) reached the retry limit. Review connectivity and data before retrying."
+                        else "$pendingSync change(s) are saved on this device and will sync when internet is available.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
         if (hostel == null) {
             item {
