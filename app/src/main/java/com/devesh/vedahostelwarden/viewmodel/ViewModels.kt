@@ -9,6 +9,17 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.io.File
 
+private fun userFacingError(error: Throwable, fallback: String): String {
+    val message = error.message.orEmpty().lowercase()
+    return when {
+        "permission_denied" in message || "permission denied" in message -> "You do not have permission to complete this action."
+        "unavailable" in message || "network" in message || "timed out" in message -> "Connection problem. Check your internet connection and try again."
+        "deadline_exceeded" in message -> "The request took too long. Please try again."
+        "already exists" in message -> "This item already exists. Refresh the screen and check the current details."
+        else -> fallback
+    }
+}
+
 class AuthViewModel(
     private val authRepo: AuthRepository = FirebaseAuthRepository
 ) : ViewModel() {
@@ -44,7 +55,7 @@ class AuthViewModel(
             result.onSuccess { onSuccess() }
                 .onFailure { err ->
                     if (err !is FirebaseAuthRepository.MissingWardenProfileException) {
-                        onError(err.message ?: "Invalid email or password.")
+                        onError(userFacingError(err, "Invalid email or password."))
                     }
                 }
         }
@@ -63,7 +74,7 @@ class AuthViewModel(
             val result = FirebaseAuthRepository.completeWardenProfile(context, name, phone)
             _isAuthenticating.value = false
             result.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to initialize warden profile.") }
+                .onFailure { onError(userFacingError(it, "Failed to initialize warden profile.")) }
         }
     }
 
@@ -82,7 +93,7 @@ class AuthViewModel(
             val result = authRepo.register(context, name, email, phone, pass)
             _isAuthenticating.value = false
             result.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Registration failed.") }
+                .onFailure { onError(userFacingError(it, "Registration failed.")) }
         }
     }
 
@@ -94,7 +105,7 @@ class AuthViewModel(
         viewModelScope.launch {
             val result = FirebaseAuthRepository.sendPasswordResetEmail(email)
             result.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to send password reset email.") }
+                .onFailure { onError(userFacingError(it, "Failed to send password reset email.")) }
         }
     }
 
@@ -153,7 +164,7 @@ class DashboardViewModel(
             val res = (hostelRepo as? LocalFirstHostelRepository)?.generateOrBackfillHostelCode()
                 ?: Result.failure(Exception("Hostel code generation unavailable."))
             res.onSuccess { onSuccess(it) }
-                .onFailure { onError(it.message ?: "Failed to generate hostel code.") }
+                .onFailure { onError(userFacingError(it, "Failed to generate hostel code.")) }
         }
     }
 
@@ -216,7 +227,7 @@ class StudentViewModel(
                 hostelId, hostelName, roomId, roomNumber, floor
             )
             result.onSuccess { onSuccess(it) }
-                .onFailure { onError(it.message ?: "Failed to add student") }
+                .onFailure { onError(userFacingError(it, "Failed to add student")) }
         }
     }
 
@@ -235,7 +246,7 @@ class StudentViewModel(
                 Result.failure(Exception("Status update is unavailable."))
             }
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to update student status") }
+                .onFailure { onError(userFacingError(it, "Failed to update student status")) }
         }
     }
 
@@ -249,7 +260,7 @@ class StudentViewModel(
         viewModelScope.launch {
             val res = studentRepo.assignStudentToRoom(studentId, roomNumber, floor)
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to assign room") }
+                .onFailure { onError(userFacingError(it, "Failed to assign room")) }
         }
     }
 
@@ -263,7 +274,7 @@ class StudentViewModel(
         viewModelScope.launch {
             val res = studentRepo.moveStudent(studentId, newRoomNumber, newFloor)
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to move student") }
+                .onFailure { onError(userFacingError(it, "Failed to move student")) }
         }
     }
 
@@ -275,7 +286,7 @@ class StudentViewModel(
         viewModelScope.launch {
             val res = studentRepo.removeStudentFromRoom(studentId)
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to remove student from room") }
+                .onFailure { onError(userFacingError(it, "Failed to remove student from room")) }
         }
     }
 }
@@ -337,7 +348,7 @@ class AttendanceViewModel(
         viewModelScope.launch {
             val res = attendanceRepo.createSession(sessionType, date, startTime, endTime)
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to create session") }
+                .onFailure { onError(userFacingError(it, "Failed to create session")) }
         }
     }
 
@@ -362,7 +373,7 @@ class AttendanceViewModel(
         viewModelScope.launch {
             val res = attendanceRepo.closeActiveSession()
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to close session") }
+                .onFailure { onError(userFacingError(it, "Failed to close session")) }
         }
     }
 
@@ -427,7 +438,7 @@ class HostelViewModel(
             val res = (hostelRepo as? LocalFirstHostelRepository)?.generateOrBackfillHostelCode()
                 ?: Result.failure(Exception("Hostel code generation unavailable."))
             res.onSuccess { onSuccess(it) }
-                .onFailure { onError(it.message ?: "Failed to generate hostel code.") }
+                .onFailure { onError(userFacingError(it, "Failed to generate hostel code.")) }
         }
     }
 
@@ -440,7 +451,7 @@ class HostelViewModel(
             val res = (hostelRepo as? LocalFirstHostelRepository)?.setHostelCodeActive(isActive)
                 ?: Result.failure(Exception("Hostel code toggle unavailable."))
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to update hostel code status.") }
+                .onFailure { onError(userFacingError(it, "Failed to update hostel code status.")) }
         }
     }
 
@@ -452,7 +463,7 @@ class HostelViewModel(
             val res = (hostelRepo as? LocalFirstHostelRepository)?.regenerateHostelCode()
                 ?: Result.failure(Exception("Hostel code regeneration unavailable."))
             res.onSuccess { onSuccess(it) }
-                .onFailure { onError(it.message ?: "Failed to regenerate hostel code.") }
+                .onFailure { onError(userFacingError(it, "Failed to regenerate hostel code.")) }
         }
     }
 
@@ -473,7 +484,7 @@ class HostelViewModel(
         viewModelScope.launch {
             val res = hostelRepo.createHostel(context, name, location, address, city, state, pinCode, floors, roomsCount, description)
             res.onSuccess { onSuccess(it) }
-                .onFailure { onError(it.message ?: "Failed to create hostel.") }
+                .onFailure { onError(userFacingError(it, "Failed to create hostel.")) }
         }
     }
 
@@ -492,7 +503,7 @@ class HostelViewModel(
         viewModelScope.launch {
             val res = hostelRepo.updateHostel(context, name, location, address, city, state, pinCode, description)
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to update hostel.") }
+                .onFailure { onError(userFacingError(it, "Failed to update hostel.")) }
         }
     }
 
@@ -506,7 +517,7 @@ class HostelViewModel(
         viewModelScope.launch {
             val res = hostelRepo.addRoom(roomNumber, floor, capacity)
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to add room") }
+                .onFailure { onError(userFacingError(it, "Failed to add room")) }
         }
     }
 
@@ -522,7 +533,7 @@ class HostelViewModel(
         viewModelScope.launch {
             val res = hostelRepo.updateRoom(roomId, oldRoomNumber, newRoomNumber, newFloor, newCapacity)
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to update room") }
+                .onFailure { onError(userFacingError(it, "Failed to update room")) }
         }
     }
 
@@ -535,7 +546,7 @@ class HostelViewModel(
         viewModelScope.launch {
             val res = hostelRepo.deleteRoom(roomId, roomNumber)
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to delete room") }
+                .onFailure { onError(userFacingError(it, "Failed to delete room")) }
         }
     }
 
@@ -568,7 +579,7 @@ class HostelViewModel(
                 isActive = isActive
             )
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to add contact") }
+                .onFailure { onError(userFacingError(it, "Failed to add contact")) }
         }
     }
 
@@ -613,7 +624,7 @@ class NoticeViewModel(
                 isPublished = isPublished
             )
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to publish notice") }
+                .onFailure { onError(userFacingError(it, "Failed to publish notice")) }
         }
     }
 
@@ -626,7 +637,7 @@ class NoticeViewModel(
         viewModelScope.launch {
             val res = noticeRepo.togglePublishNotice(noticeId, publish)
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to update notice") }
+                .onFailure { onError(userFacingError(it, "Failed to update notice")) }
         }
     }
 
@@ -664,7 +675,7 @@ class MessMenuViewModel(
                 isPublished = isPublished
             )
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to save mess menu.") }
+                .onFailure { onError(userFacingError(it, "Failed to save mess menu.")) }
         }
     }
 
@@ -677,7 +688,7 @@ class MessMenuViewModel(
         viewModelScope.launch {
             val res = messRepo.togglePublishMessMenu(menuId, publish)
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to update mess menu") }
+                .onFailure { onError(userFacingError(it, "Failed to update mess menu")) }
         }
     }
 
@@ -689,7 +700,7 @@ class MessMenuViewModel(
         viewModelScope.launch {
             val res = messRepo.deleteMessMenu(menuId)
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to delete mess menu") }
+                .onFailure { onError(userFacingError(it, "Failed to delete mess menu")) }
         }
     }
 }
@@ -722,7 +733,7 @@ class SupportViewModel(
         viewModelScope.launch {
             val res = supportRepo.updateReportStatus(reportId, newStatus)
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to update report status") }
+                .onFailure { onError(userFacingError(it, "Failed to update report status")) }
         }
     }
 }
@@ -739,7 +750,7 @@ class ProfileViewModel(
         viewModelScope.launch {
             val res = authRepo.updateWardenProfile(name, phone)
             res.onSuccess { onSuccess() }
-                .onFailure { onError(it.message ?: "Failed to update profile") }
+                .onFailure { onError(userFacingError(it, "Failed to update profile")) }
         }
     }
 }
