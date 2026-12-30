@@ -115,7 +115,7 @@ fun DashboardScreen(
             item {
                 PremiumGroup(if (failedSync > 0) "Sync needs attention" else "Saved locally · waiting to sync") {
                     Text(
-                        if (failedSync > 0) "$failedSync change(s) reached the retry limit. Review connectivity and data before retrying."
+                        if (failedSync > 0) "$failedSync change(s) reached the retry limit. They remain saved locally and are not confirmed on the server."
                         else "$pendingSync change(s) are saved on this device and will sync when internet is available.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
