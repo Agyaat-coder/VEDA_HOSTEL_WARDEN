@@ -129,6 +129,14 @@ class DashboardViewModel(
             ?: MutableStateFlow(false).asStateFlow()
     val notices: StateFlow<List<Notice>> = noticeRepo.notices
     val contacts: StateFlow<List<HostelContact>> = hostelRepo.contacts
+    val rooms: StateFlow<List<Room>> = hostelRepo.rooms
+    val schedule: StateFlow<AttendanceSchedule?> = attendanceRepo.schedule
+    val pendingSyncCount: StateFlow<Int> =
+        (hostelRepo as? LocalFirstHostelRepository)?.pendingSyncCount
+            ?: MutableStateFlow(0).asStateFlow()
+    val failedSyncCount: StateFlow<Int> =
+        (hostelRepo as? LocalFirstHostelRepository)?.failedSyncCount
+            ?: MutableStateFlow(0).asStateFlow()
     val messMenu: StateFlow<List<MessMenu>> = RepositoryProvider.hostelRepository.messMenu
 
     fun refreshHostelCodeStatus() {
