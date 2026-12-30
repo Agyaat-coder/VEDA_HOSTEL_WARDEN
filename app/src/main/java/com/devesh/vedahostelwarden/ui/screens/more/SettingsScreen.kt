@@ -27,6 +27,7 @@ import androidx.core.content.ContextCompat
 import com.devesh.vedahostelwarden.data.repository.ThemeMode
 import com.devesh.vedahostelwarden.data.repository.UserPreferencesRepository
 import com.devesh.vedahostelwarden.data.repository.WardenNotificationPreferences
+import com.devesh.vedahostelwarden.data.repository.RepositoryProvider
 import com.devesh.vedahostelwarden.reminder.LocalCheckReminder
 import com.devesh.vedahostelwarden.ui.components.*
 import com.devesh.vedahostelwarden.ui.theme.*
@@ -52,6 +53,8 @@ fun SettingsScreen(
 
     val warden by profileViewModel.warden.collectAsState()
     val hostel by profileViewModel.hostel.collectAsState()
+    val pendingSync by RepositoryProvider.hostelRepository.pendingSyncCount.collectAsState()
+    val failedSync by RepositoryProvider.hostelRepository.failedSyncCount.collectAsState()
     var showSignOutDialog by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -273,9 +276,39 @@ fun SettingsScreen(
                 )
             }
 
+            // Local Room queue status; no additional Firestore polling.
+            VedaSectionHeader(title = "Data sync")
+            VedaCard(backgroundColor = MaterialTheme.colorScheme.raisedSurface) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = if (pendingSync == 0 && failedSync == 0) Icons.Filled.CloudDone else Icons.Filled.CloudSync,
+                        contentDescription = null,
+                        tint = if (failedSync > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.width(VedaSpacing.md))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = when {
+                                failedSync > 0 -> "Some changes need attention"
+                                pendingSync > 0 -> "Changes waiting to sync"
+                                else -> "All changes synced"
+                            },
+                            style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                        )
+                        Text(
+                            text = when {
+                                failedSync > 0 -> "$failedSync change(s) reached the retry limit. $pendingSync total pending."
+                                pendingSync > 0 -> "$pendingSync local change(s) will sync when internet is available."
+                                else -> "Your local changes are up to date with the server."
+                            },
+                            style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        )
+                    }
+                }
+            }
+
             // Hostel Settings
             VedaSectionHeader(title = "Hostel & Attendance")
-
             VedaCard(backgroundColor = MaterialTheme.colorScheme.raisedSurface) {
                 SettingsOptionItem(
                     title = "Hostel Information",
