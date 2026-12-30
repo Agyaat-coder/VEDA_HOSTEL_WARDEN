@@ -233,11 +233,20 @@ class LocalFirstAttendanceRepository(private val context: Context) : AttendanceR
         hostelId: String, prefix: String, documents: List<DocumentSnapshot>, authoritative: Boolean
     ) {
         db.withTransaction {
-            val existingLocal = if (authoritative) db.attendanceRecordDao().getRecordsByDate(hostelId, prefix).associateBy { it.recordId }
-                else documents.mapNotNull { db.attendanceRecordDao().getRecordById(it.id) }
-                    .filter { it.hostelId == hostelId }.associateBy { it.recordId }
-        val studentCache = db.studentDao().getStudentsForHostel(hostelId).associateBy { it.studentId }
-        val toUpsert = mutableListOf<AttendanceRecordEntity>()
+            val existingLocal = if (authoritative) {
+                db.attendanceRecordDao().getRecordsByDate(hostelId, prefix).associateBy { it.recordId }
+            } else {
+                documents.map { it.id }.distinct().chunked(400).flatMap { ids ->
+                    db.attendanceRecordDao().getRecordsByIds(hostelId, ids)
+                }.associateBy { it.recordId }
+            }
+            // Never scan the entire hostel roster on every streamed attendance change.
+            // Batch the affected IDs, below SQLite's conservative bind-parameter limit.
+            val studentCache = documents.mapNotNull { it.getString("studentId") }
+                .filter { it.isNotBlank() }.distinct().chunked(400).flatMap { ids ->
+                    db.studentDao().getStudentsByIds(hostelId, ids)
+                }.associateBy { it.studentId }
+            val toUpsert = mutableListOf<AttendanceRecordEntity>()
 
         for (doc in documents) {
             val recId = doc.id
@@ -289,7 +298,7 @@ class LocalFirstAttendanceRepository(private val context: Context) : AttendanceR
                     sessionType = sessType,
                     status = resolvedStatus,
                     markedAt = formatTimestampIst(rawMarkedAt),
-                    markedAtTimestamp = timestampToMillis(rawMarkedAt) ?: System.currentTimeMillis(),
+                    markedAtTimestamp = timestampToMillis(rawMarkedAt) ?: local?.markedAtTimestamp,
                     syncState = "SYNCED",
                     lastSyncedAt = System.currentTimeMillis()
                 )

@@ -16,6 +16,9 @@ interface StudentDao {
     @Query("SELECT * FROM students WHERE studentUid = :studentUid")
     suspend fun getStudentByUid(studentUid: String): StudentEntity?
 
+    @Query("SELECT * FROM students WHERE hostelId = :hostelId AND studentId IN (:studentIds)")
+    suspend fun getStudentsByIds(hostelId: String, studentIds: List<String>): List<StudentEntity>
+
     @Query("SELECT * FROM students WHERE hostelId = :hostelId")
     suspend fun getStudentsForHostel(hostelId: String): List<StudentEntity>
 

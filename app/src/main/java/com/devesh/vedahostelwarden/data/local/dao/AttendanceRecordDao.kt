@@ -28,6 +28,9 @@ interface AttendanceRecordDao {
     @Query("SELECT * FROM attendance_records WHERE hostelId = :hostelId")
     suspend fun getRecordsForHostel(hostelId: String): List<AttendanceRecordEntity>
 
+    @Query("SELECT * FROM attendance_records WHERE hostelId = :hostelId AND recordId IN (:recordIds)")
+    suspend fun getRecordsByIds(hostelId: String, recordIds: List<String>): List<AttendanceRecordEntity>
+
     @Query("SELECT * FROM attendance_records WHERE recordId = :recordId")
     suspend fun getRecordById(recordId: String): AttendanceRecordEntity?
 
