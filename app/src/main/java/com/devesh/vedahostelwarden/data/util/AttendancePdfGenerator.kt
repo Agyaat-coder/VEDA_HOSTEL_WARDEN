@@ -114,6 +114,7 @@ object AttendancePdfGenerator {
             }
 
             var pageNumber = 1
+            val generatedAt = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US).apply { timeZone = istZone }.format(Date())
 
             fun drawSessionPages(sessionType: SessionType) {
                 val chunks = if (sortedStudents.isEmpty()) {
@@ -123,7 +124,8 @@ object AttendancePdfGenerator {
                 }
 
                 for ((chunkIdx, studentChunk) in chunks.withIndex()) {
-                    val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber++).create()
+                    val visiblePageNumber = pageNumber++
+                    val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, visiblePageNumber).create()
                     val page = pdfDoc.startPage(pageInfo)
                     val canvas: Canvas = page.canvas
 
@@ -132,10 +134,11 @@ object AttendancePdfGenerator {
                     canvas.drawText(monthTitle, pageWidth / 2f, 40f, paintSubtitle)
                     val pageSuffix = if (chunks.size > 1) " (Page ${chunkIdx + 1}/${chunks.size})" else ""
                     canvas.drawText("${sessionType.name} ATTENDANCE$pageSuffix", pageWidth / 2f, 54f, paintSubtitle)
+                    canvas.drawText("Generated: $generatedAt  |  Page $visiblePageNumber", pageWidth / 2f, 68f, paintFooter)
 
                     // Table dimensions
                     val startX = 20f
-                    val startY = 66f
+                    val startY = 80f
                     val totalWidth = pageWidth - 40f
                     val nameColWidth = 140f
                     val summaryColWidth = 22f
@@ -211,9 +214,11 @@ object AttendancePdfGenerator {
                         currentY += rowHeight
                     }
 
-                    // Footer
+                    // Footer and institutional sign-off space
                     val legend = "Legend: P = Present | A = Absent | — = Not Marked | Timezone: Asia/Kolkata | % = P / (P + A)"
                     canvas.drawText(legend, startX, pageHeight - 12f, paintFooter)
+                    canvas.drawText("VEDA Smart Hostel  •  Official Monthly Attendance Register", startX, pageHeight - 28f, paintFooter)
+                    canvas.drawText("Warden signature: __________________________", pageWidth - 235f, pageHeight - 28f, paintFooter)
 
                     pdfDoc.finishPage(page)
                 }
