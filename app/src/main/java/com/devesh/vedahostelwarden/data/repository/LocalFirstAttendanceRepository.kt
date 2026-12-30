@@ -13,6 +13,13 @@ import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.Source
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
@@ -82,10 +89,15 @@ class LocalFirstAttendanceRepository(private val context: Context) : AttendanceR
     private val _activeSession = MutableStateFlow<AttendanceSession?>(null)
     override val activeSession: StateFlow<AttendanceSession?> = _activeSession.asStateFlow()
 
-    val recordsFlow: StateFlow<List<AttendanceRecord>> = _currentHostelId
-        .flatMapLatest { hostelId ->
+    private val todayDisplay = MutableStateFlow(todayKey())
+    private val selectedHistoryDay = MutableStateFlow("")
+    val recordsFlow: StateFlow<List<AttendanceRecord>> = combine(
+        _currentHostelId, todayDisplay, selectedHistoryDay
+    ) { hostel, today, history -> Triple(hostel, today, history) }
+        .flatMapLatest { (hostelId, today, history) ->
             if (hostelId.isBlank()) flowOf(emptyList())
-            else db.attendanceRecordDao().getRecordsForHostelFlow(hostelId).map { list -> list.map { it.toDomain() } }
+            else db.attendanceRecordDao().getVisibleRecordsFlow(hostelId, today, history)
+                .map { list -> list.map { it.toDomain() } }
         }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
@@ -93,10 +105,27 @@ class LocalFirstAttendanceRepository(private val context: Context) : AttendanceR
 
     private var scheduleListener: ListenerRegistration? = null
     private var recordsListener: ListenerRegistration? = null
+    private var rolloverJob: Job? = null
+    private var liveDate = ""
+    private val recordsMutex = Mutex()
+    private val verifiedDays = mutableMapOf<String, Long>()
+    private val _liveRecordsReady = MutableStateFlow(false)
+    val liveRecordsReady = _liveRecordsReady.asStateFlow()
+
+    private fun todayKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone(IST_ZONE_ID)
+    }.format(Date())
+
+    private fun attendanceRange(hostelId: String, prefix: String) =
+        firestore.collection("hostels").document(hostelId).collection("attendanceRecords")
+            .whereGreaterThanOrEqualTo("sessionId", prefix)
+            .whereLessThan("sessionId", prefix + "\uf8ff")
+            .orderBy("sessionId")
 
     fun setHostelId(hostelId: String) {
         if (hostelId.isBlank() || _currentHostelId.value == hostelId) return
         _currentHostelId.value = hostelId
+        selectedHistoryDay.value = ""
         startCloudListeners(hostelId)
     }
 
@@ -147,81 +176,167 @@ class LocalFirstAttendanceRepository(private val context: Context) : AttendanceR
                 }
             }
 
-        // 2. Attendance Records Listener
-        recordsListener = firestore.collection("hostels")
-            .document(hostelId)
-            .collection("attendanceRecords")
-            .addSnapshotListener { snapshot, error ->
-                if (error != null || snapshot == null) return@addSnapshotListener
-                if (_currentHostelId.value != hostelId) return@addSnapshotListener
-
-                scope.launch {
-                    val existingLocal = db.attendanceRecordDao().getRecordsForHostel(hostelId).associateBy { it.recordId }
-                    val studentCache = db.studentDao().getStudentsForHostel(hostelId).associateBy { it.studentId }
-                    val toUpsert = mutableListOf<AttendanceRecordEntity>()
-
-                    for (doc in snapshot.documents) {
-                        val recId = doc.id
-                        val local = existingLocal[recId]
-                        if (local != null && local.syncState != "SYNCED") continue
-
-                        val sessId = doc.getString("sessionId") ?: ""
-                        val stId = doc.getString("studentId") ?: ""
-                        if (!VALID_SESSION_ID_REGEX.matches(sessId) || stId.isBlank()) continue
-                        if (recId != "${sessId}_${stId}") continue
-
-                        val stUid = doc.getString("studentUid")
-                        val rawStatus = doc.getString("status")?.trim()?.uppercase(Locale.US) ?: ""
-                        val resolvedStatus = when (rawStatus) {
-                            "PRESENT" -> "PRESENT"
-                            "ABSENT" -> "ABSENT"
-                            else -> "NOT_MARKED"
-                        }
-                        val sessType = (doc.getString("sessionType") ?: sessId.substringAfterLast("_"))
-                            .trim().uppercase(Locale.US)
-                            .let { if (it == "EVENING") "EVENING" else "MORNING" }
-
-                        // Preserve historical snapshot from Firestore doc; only fall back to roster if missing.
-                        val studentObj = studentCache[stId]
-                        val stName = doc.getString("studentName")?.takeIf { it.isNotBlank() }
-                            ?: local?.studentName?.takeIf { it.isNotBlank() }
-                            ?: studentObj?.fullName
-                            ?: "Student"
-                        val roll = doc.getString("rollNumber")?.takeIf { it.isNotBlank() }
-                            ?: local?.rollNumber?.takeIf { it.isNotBlank() }
-                            ?: studentObj?.rollNumber
-                            ?: ""
-                        val room = doc.getString("roomNumber")?.takeIf { it.isNotBlank() }
-                            ?: local?.roomNumber?.takeIf { it.isNotBlank() }
-                            ?: studentObj?.roomNumber
-                            ?: ""
-
-                        val rawMarkedAt = doc.get("markedAt")
-                        toUpsert.add(
-                            AttendanceRecordEntity(
-                                recordId = recId,
-                                sessionId = sessId,
-                                studentId = stId,
-                                studentUid = stUid,
-                                studentName = stName,
-                                rollNumber = roll,
-                                roomNumber = room,
-                                hostelId = hostelId,
-                                sessionType = sessType,
-                                status = resolvedStatus,
-                                markedAt = formatTimestampIst(rawMarkedAt),
-                                markedAtTimestamp = timestampToMillis(rawMarkedAt) ?: System.currentTimeMillis(),
-                                syncState = "SYNCED",
-                                lastSyncedAt = System.currentTimeMillis()
-                            )
-                        )
-                    }
-
-                    if (toUpsert.isNotEmpty()) {
-                        db.attendanceRecordDao().insertRecords(toUpsert)
+        // Live attendance is bounded to the current IST date.
+        rolloverJob?.cancel()
+        startCurrentDayListener(hostelId, todayKey())
+        rolloverJob = scope.launch {
+            while (_currentHostelId.value == hostelId) {
+                delay(60_000L)
+                val today = todayKey()
+                if (liveDate != today) {
+                    startCurrentDayListener(hostelId, today)
+                    db.attendanceScheduleDao().getSchedule(hostelId)?.let {
+                        recalculateCurrentSessionStatus(it.toDomain())
                     }
                 }
             }
+        }
+    }
+
+    private fun startCurrentDayListener(hostelId: String, date: String) {
+        recordsListener?.remove()
+        liveDate = date
+        todayDisplay.value = date
+        _liveRecordsReady.value = false
+        recordsListener = attendanceRange(hostelId, date).addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { snapshot, error ->
+            if (error != null || snapshot == null || _currentHostelId.value != hostelId || liveDate != date) {
+                if (_currentHostelId.value == hostelId && liveDate == date) _liveRecordsReady.value = false
+                return@addSnapshotListener
+            }
+            // Reconcile the bounded day against the server, preserving queued local changes.
+            scope.launch(Dispatchers.Main.immediate) {
+                recordsMutex.withLock {
+                    if (_currentHostelId.value != hostelId || liveDate != date) return@withLock
+                    val initialServer = !_liveRecordsReady.value && !snapshot.metadata.isFromCache
+                    if (initialServer || snapshot.metadata.isFromCache) {
+                        mergeRecords(hostelId, date, snapshot.documents, initialServer)
+                    } else {
+                        val changes = snapshot.documentChanges
+                        val upserts = changes.filter { it.type != com.google.firebase.firestore.DocumentChange.Type.REMOVED }
+                            .map { it.document }
+                        val removedIds = changes.filter { it.type == com.google.firebase.firestore.DocumentChange.Type.REMOVED }
+                            .map { it.document.id }
+                        if (upserts.isNotEmpty()) mergeRecords(hostelId, date, upserts, false)
+                        if (removedIds.isNotEmpty()) db.withTransaction {
+                            val removed = removedIds.mapNotNull { db.attendanceRecordDao().getRecordById(it) }
+                                .filter { it.hostelId == hostelId && it.syncState == "SYNCED" && it.status != "NOT_MARKED" }
+                            if (removed.isNotEmpty()) db.attendanceRecordDao().deleteRecords(removed)
+                        }
+                    }
+                    _liveRecordsReady.value = !snapshot.metadata.isFromCache
+                }
+            }
+        }
+    }
+
+    private suspend fun mergeRecords(
+        hostelId: String, prefix: String, documents: List<DocumentSnapshot>, authoritative: Boolean
+    ) {
+        db.withTransaction {
+            val existingLocal = if (authoritative) db.attendanceRecordDao().getRecordsByDate(hostelId, prefix).associateBy { it.recordId }
+                else documents.mapNotNull { db.attendanceRecordDao().getRecordById(it.id) }
+                    .filter { it.hostelId == hostelId }.associateBy { it.recordId }
+        val studentCache = db.studentDao().getStudentsForHostel(hostelId).associateBy { it.studentId }
+        val toUpsert = mutableListOf<AttendanceRecordEntity>()
+
+        for (doc in documents) {
+            val recId = doc.id
+            val local = existingLocal[recId]
+            if (local != null && local.syncState != "SYNCED") continue
+
+            val sessId = doc.getString("sessionId") ?: ""
+            val stId = doc.getString("studentId") ?: ""
+            if (!VALID_SESSION_ID_REGEX.matches(sessId) || stId.isBlank()) continue
+            if (recId != "${sessId}_${stId}") continue
+
+            val stUid = doc.getString("studentUid")
+            val rawStatus = doc.getString("status")?.trim()?.uppercase(Locale.US) ?: ""
+            val resolvedStatus = when (rawStatus) {
+                "PRESENT" -> "PRESENT"
+                "ABSENT" -> "ABSENT"
+                else -> "NOT_MARKED"
+            }
+            val sessType = (doc.getString("sessionType") ?: sessId.substringAfterLast("_"))
+                .trim().uppercase(Locale.US)
+                .let { if (it == "EVENING") "EVENING" else "MORNING" }
+
+            // Preserve historical snapshot from Firestore doc; only fall back to roster if missing.
+            val studentObj = studentCache[stId]
+            val stName = doc.getString("studentName")?.takeIf { it.isNotBlank() }
+                ?: local?.studentName?.takeIf { it.isNotBlank() }
+                ?: studentObj?.fullName
+                ?: "Student"
+            val roll = doc.getString("rollNumber")?.takeIf { it.isNotBlank() }
+                ?: local?.rollNumber?.takeIf { it.isNotBlank() }
+                ?: studentObj?.rollNumber
+                ?: ""
+            val room = doc.getString("roomNumber")?.takeIf { it.isNotBlank() }
+                ?: local?.roomNumber?.takeIf { it.isNotBlank() }
+                ?: studentObj?.roomNumber
+                ?: ""
+
+            val rawMarkedAt = doc.get("markedAt")
+            toUpsert.add(
+                AttendanceRecordEntity(
+                    recordId = recId,
+                    sessionId = sessId,
+                    studentId = stId,
+                    studentUid = stUid,
+                    studentName = stName,
+                    rollNumber = roll,
+                    roomNumber = room,
+                    hostelId = hostelId,
+                    sessionType = sessType,
+                    status = resolvedStatus,
+                    markedAt = formatTimestampIst(rawMarkedAt),
+                    markedAtTimestamp = timestampToMillis(rawMarkedAt) ?: System.currentTimeMillis(),
+                    syncState = "SYNCED",
+                    lastSyncedAt = System.currentTimeMillis()
+                )
+            )
+        }
+
+            if (authoritative) {
+                val serverIds = documents.mapTo(hashSetOf()) { it.id }
+                val removed = existingLocal.values.filter {
+                    it.syncState == "SYNCED" && it.status != "NOT_MARKED" && it.recordId !in serverIds
+                }
+                if (removed.isNotEmpty()) db.attendanceRecordDao().deleteRecords(removed)
+            }
+            val changed = toUpsert.filter { record ->
+                val old = existingLocal[record.recordId]
+                old == null || old.copy(lastSyncedAt = record.lastSyncedAt) != record
+            }
+            if (changed.isNotEmpty()) db.attendanceRecordDao().insertRecords(changed)
+        }
+    }
+
+    // Explicit historical queries are date-scoped and paged. Never produce a register from
+    // a partial cloud result; preserve pending local changes during merge.
+    suspend fun loadHistory(prefix: String, reuseRecent: Boolean = false): List<AttendanceRecord> = withContext(Dispatchers.IO) {
+        require(Regex("^\\d{4}-\\d{2}(-\\d{2})?$").matches(prefix)) { "Choose a valid date or month." }
+        val hostelId = _currentHostelId.value
+        check(hostelId.isNotBlank()) { "Hostel not selected." }
+        if (prefix.length == 10) selectedHistoryDay.value = prefix
+        recordsMutex.withLock {
+            if (reuseRecent && prefix.length == 10 &&
+                (prefix == liveDate && recordsListener != null ||
+                    System.currentTimeMillis() - (verifiedDays["$hostelId/$prefix"] ?: 0L) < 60_000L)) {
+                return@withLock db.attendanceRecordDao().getRecordsByDate(hostelId, prefix).map { it.toDomain() }
+            }
+            val collected = mutableListOf<DocumentSnapshot>()
+            val query = attendanceRange(hostelId, prefix).limit(500)
+            var cursor: DocumentSnapshot? = null
+            do {
+                val page = (cursor?.let { query.startAfter(it) } ?: query).get(Source.SERVER).await()
+                check(_currentHostelId.value == hostelId) { "Hostel changed during attendance loading." }
+                collected.addAll(page.documents)
+                cursor = page.documents.lastOrNull()
+            } while (page.size() == 500)
+            mergeRecords(hostelId, prefix, collected, true)
+            if (prefix.length == 10) verifiedDays["$hostelId/$prefix"] = System.currentTimeMillis()
+            db.attendanceRecordDao().getRecordsByDate(hostelId, prefix).map { it.toDomain() }
+        }
     }
 
     fun stopCloudListeners() {
@@ -229,7 +344,12 @@ class LocalFirstAttendanceRepository(private val context: Context) : AttendanceR
         recordsListener?.remove()
         scheduleListener = null
         recordsListener = null
+        rolloverJob?.cancel()
+        rolloverJob = null
+        liveDate = ""
+        _liveRecordsReady.value = false
         _currentHostelId.value = ""
+        selectedHistoryDay.value = ""
         _activeSession.value = null
     }
 

@@ -17,6 +17,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.devesh.vedahostelwarden.data.model.SessionType
+import com.devesh.vedahostelwarden.data.model.AttendanceSession
+import com.devesh.vedahostelwarden.data.model.SessionStatus
+import kotlinx.coroutines.launch
 import com.devesh.vedahostelwarden.ui.components.*
 import com.devesh.vedahostelwarden.ui.theme.*
 import com.devesh.vedahostelwarden.viewmodel.AttendanceViewModel
@@ -27,11 +30,48 @@ fun AttendanceHistoryScreen(
     onSessionClick: (String) -> Unit,
     onNavigateBack: () -> Unit
 ) {
-    val sessions by attendanceViewModel.sessions.collectAsState()
+    val savedSessions by attendanceViewModel.sessions.collectAsState()
     val students by attendanceViewModel.students.collectAsState()
     val currentRecords by attendanceViewModel.currentRecords.collectAsState()
 
     val totalStudentsCount = students.size
+    val scope = rememberCoroutineScope()
+    val today = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply {
+        timeZone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
+    }.format(java.util.Date()) }
+    var date by remember { mutableStateOf(today) }
+    var selectedDate by remember { mutableStateOf(today) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val sessions = remember(savedSessions, currentRecords, selectedDate) {
+        val existing = savedSessions.filter { it.date == selectedDate }
+        val discovered = currentRecords.filter { it.sessionId.startsWith(selectedDate + "_") }
+            .distinctBy { it.sessionId }.filter { record -> existing.none { it.sessionId == record.sessionId } }
+            .map { record -> AttendanceSession(record.sessionId, record.hostelId, "", record.sessionType,
+                selectedDate, "", "", SessionStatus.CLOSED, "", selectedDate) }
+        (existing + discovered).sortedBy { it.sessionType.ordinal }
+    }
+    fun loadDate() {
+        if (loading) return
+        val requested = date.trim()
+        val valid = runCatching {
+            java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply { isLenient = false }
+                .parse(requested)
+        }.isSuccess && Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(requested)
+        if (!valid || requested > today) {
+            error = "Enter a valid past or current date (YYYY-MM-DD)."
+            return
+        }
+        loading = true
+        error = null
+        selectedDate = requested
+        scope.launch {
+            try { attendanceViewModel.loadHistory(requested, reuseRecent = true) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { error = "Could not refresh. Saved records may be incomplete." }
+            finally { loading = false }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -56,13 +96,20 @@ fun AttendanceHistoryScreen(
         ) {
             item {
                 VedaSectionHeader(title = "Sessions")
+                OutlinedTextField(value = date, onValueChange = { date = it }, singleLine = true,
+                    label = { Text("Date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                Button(onClick = { loadDate() }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (loading) "Loading…" else "Load date")
+                }
+                if (error != null) Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
+                Text("Showing $selectedDate", style = MaterialTheme.typography.bodySmall)
             }
 
             if (sessions.isEmpty()) {
                 item {
                     VedaEmptyState(
                         title = "No sessions yet",
-                        message = "Your sessions will appear here once attendance begins.",
+                        message = if (loading) "Loading selected date." else "Choose a date to retrieve its records.",
                         icon = Icons.Filled.HistoryToggleOff
                     )
                 }
@@ -106,7 +153,7 @@ fun AttendanceHistoryScreen(
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = "${sess.date} • ${sess.startTime} – ${sess.endTime}",
+                                        text = if (sess.startTime.isBlank()) sess.date else "${sess.date} • ${sess.startTime} – ${sess.endTime}",
                                         style = MaterialTheme.typography.bodySmall.copy(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )

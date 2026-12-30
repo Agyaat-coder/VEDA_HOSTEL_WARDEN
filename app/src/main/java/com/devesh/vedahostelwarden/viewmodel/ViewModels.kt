@@ -124,6 +124,9 @@ class DashboardViewModel(
     val sessions: StateFlow<List<AttendanceSession>> = attendanceRepo.sessions
     val activeSession: StateFlow<AttendanceSession?> = attendanceRepo.activeSession
     val currentRecords: StateFlow<List<AttendanceRecord>> = attendanceRepo.currentRecords
+    val liveAttendanceReady: StateFlow<Boolean> =
+        (attendanceRepo as? LocalFirstAttendanceRepository)?.liveRecordsReady
+            ?: MutableStateFlow(false).asStateFlow()
     val notices: StateFlow<List<Notice>> = noticeRepo.notices
     val contacts: StateFlow<List<HostelContact>> = hostelRepo.contacts
     val messMenu: StateFlow<List<MessMenu>> = RepositoryProvider.hostelRepository.messMenu
@@ -277,8 +280,17 @@ class AttendanceViewModel(
     val sessions: StateFlow<List<AttendanceSession>> = attendanceRepo.sessions
     val activeSession: StateFlow<AttendanceSession?> = attendanceRepo.activeSession
     val currentRecords: StateFlow<List<AttendanceRecord>> = attendanceRepo.currentRecords
+    val liveAttendanceReady: StateFlow<Boolean> =
+        (attendanceRepo as? LocalFirstAttendanceRepository)?.liveRecordsReady
+            ?: MutableStateFlow(false).asStateFlow()
     val schedule: StateFlow<AttendanceSchedule?> = attendanceRepo.schedule
     val students: StateFlow<List<Student>> = studentRepo.students
+
+    suspend fun loadHistory(prefix: String, reuseRecent: Boolean = false): List<AttendanceRecord> {
+        val repo = attendanceRepo as? LocalFirstAttendanceRepository
+            ?: error("Attendance history unavailable.")
+        return repo.loadHistory(prefix, reuseRecent)
+    }
 
     fun getAttendanceRowsForSession(
         sessionId: String,
@@ -358,7 +370,7 @@ class AttendanceViewModel(
         viewModelScope.launch {
             try {
                 val studentsList = studentRepo.students.value
-                val recordsList = attendanceRepo.currentRecords.value
+                val recordsList = loadHistory(String.format(java.util.Locale.US, "%04d-%02d", year, month))
 
                 val file = com.devesh.vedahostelwarden.data.util.AttendancePdfGenerator.generateMonthlyRegister(
                     context = context,

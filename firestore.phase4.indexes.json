@@ -1,0 +1,55 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "attendanceRecords",
+      "fieldPath": "recordId",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "attendanceRecords",
+      "fieldPath": "studentUid",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "attendanceRecords",
+      "fieldPath": "hostelId",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "attendanceRecords",
+      "fieldPath": "sessionType",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "attendanceRecords",
+      "fieldPath": "status",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "attendanceRecords",
+      "fieldPath": "markedAt",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "attendanceRecords",
+      "fieldPath": "studentName",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "attendanceRecords",
+      "fieldPath": "rollNumber",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "attendanceRecords",
+      "fieldPath": "roomNumber",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "attendanceRecords",
+      "fieldPath": "updatedAt",
+      "indexes": []
+    }
+  ]
+}

@@ -38,8 +38,23 @@ fun AttendanceDetailScreen(
 ) {
     val students by attendanceViewModel.students.collectAsState()
     val currentRecords by attendanceViewModel.currentRecords.collectAsState()
+    val liveAttendanceReady by attendanceViewModel.liveAttendanceReady.collectAsState()
     val sessions by attendanceViewModel.sessions.collectAsState()
 
+    var historicalError by remember(sessionId) { mutableStateOf<String?>(null) }
+    var historicalLoading by remember(sessionId) { mutableStateOf(true) }
+    val day = sessionId.substringBeforeLast("_")
+    LaunchedEffect(sessionId) {
+        try {
+            attendanceViewModel.loadHistory(day, reuseRecent = true)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            historicalError = "Could not refresh. Showing saved attendance, which may be incomplete."
+        } finally {
+            historicalLoading = false
+        }
+    }
     val currentSession = remember(sessionId, sessions) {
         sessions.find { it.sessionId == sessionId }
     }
@@ -76,8 +91,8 @@ fun AttendanceDetailScreen(
         }
     }
 
-    val sessionTitle = currentSession?.let { "${it.sessionType.name.lowercase().replaceFirstChar { c -> c.uppercase() }} attendance" } ?: "Attendance"
-    val sessionTimeText = currentSession?.let { "${it.date} · ${it.startTime} – ${it.endTime} · ${it.status.name.lowercase()}" } ?: ""
+    val sessionTitle = currentSession?.let { "${it.sessionType.name.lowercase().replaceFirstChar { c -> c.uppercase() }} attendance" } ?: if (sessionId.endsWith("_EVENING")) "Evening attendance" else "Morning attendance"
+    val sessionTimeText = currentSession?.let { "${it.date} · ${it.startTime} – ${it.endTime} · ${it.status.name.lowercase()}" } ?: day
 
     Scaffold(
         topBar = {
@@ -98,6 +113,17 @@ fun AttendanceDetailScreen(
         ) {
             Spacer(modifier = Modifier.height(VedaSpacing.md))
 
+            if (historicalLoading) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text("Loading attendance…", style = MaterialTheme.typography.bodySmall)
+            } else if (historicalError != null) {
+                Text(historicalError.orEmpty(), color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall)
+            } else if (day == java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply {
+                    timeZone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
+                }.format(java.util.Date()) && !liveAttendanceReady) {
+                Text("Showing saved records while attendance syncs.", style = MaterialTheme.typography.bodySmall)
+            }
             Surface(shape = VedaShapes.card, color = androidx.compose.ui.graphics.Color(0xFF101451),
                 contentColor = androidx.compose.ui.graphics.Color.White) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp)) {

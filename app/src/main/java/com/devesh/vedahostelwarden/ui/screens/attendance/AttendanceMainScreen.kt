@@ -38,6 +38,7 @@ fun AttendanceMainScreen(
     val allSessions by attendanceViewModel.sessions.collectAsState()
     val students by attendanceViewModel.students.collectAsState()
     val records by attendanceViewModel.currentRecords.collectAsState()
+    val liveAttendanceReady by attendanceViewModel.liveAttendanceReady.collectAsState()
 
     var showMonthPicker by remember { mutableStateOf(false) }
     var isGeneratingPdf by remember { mutableStateOf(false) }
@@ -76,6 +77,8 @@ fun AttendanceMainScreen(
         ) {
             item {
                 VedaSectionHeader(title = "Today's Sessions")
+                if (!liveAttendanceReady) Text("Showing saved records while attendance syncs.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
             if (sessions.isEmpty()) {

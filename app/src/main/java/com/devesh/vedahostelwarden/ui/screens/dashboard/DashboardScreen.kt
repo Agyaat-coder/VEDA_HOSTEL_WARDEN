@@ -61,6 +61,7 @@ fun DashboardScreen(
     val sessions by dashboardViewModel.sessions.collectAsState()
     val activeSession by dashboardViewModel.activeSession.collectAsState()
     val currentRecords by dashboardViewModel.currentRecords.collectAsState()
+    val liveAttendanceReady by dashboardViewModel.liveAttendanceReady.collectAsState()
     val notices by dashboardViewModel.notices.collectAsState()
     val messMenuList by dashboardViewModel.messMenu.collectAsState()
     val recentActiveNotices = notices.filter { it.isActive }.take(3)
@@ -127,6 +128,8 @@ fun DashboardScreen(
                         PremiumAction("Manage attendance", action = onNavigateToAttendance)
                     } else {
                         if (!live) Text("Closed", color = Color.White)
+                        if (!liveAttendanceReady) Text("Showing saved records · syncing", color = Color.White,
+                            fontSize = 13.sp)
                         val markedCount by androidx.compose.animation.core.animateIntAsState(
                             present + absent, label = "Marked students"
                         )

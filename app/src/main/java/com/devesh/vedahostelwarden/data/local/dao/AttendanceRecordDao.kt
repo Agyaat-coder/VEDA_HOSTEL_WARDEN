@@ -13,6 +13,9 @@ interface AttendanceRecordDao {
     @Query("SELECT * FROM attendance_records WHERE hostelId = :hostelId AND sessionId = :sessionId")
     fun getRecordsForSessionFlow(hostelId: String, sessionId: String): Flow<List<AttendanceRecordEntity>>
 
+    @Query("SELECT * FROM attendance_records WHERE hostelId = :hostelId AND (sessionId LIKE :today || '_%' OR (:history != '' AND sessionId LIKE :history || '_%'))")
+    fun getVisibleRecordsFlow(hostelId: String, today: String, history: String): Flow<List<AttendanceRecordEntity>>
+
     @Query("SELECT * FROM attendance_records WHERE hostelId = :hostelId")
     fun getRecordsForHostelFlow(hostelId: String): Flow<List<AttendanceRecordEntity>>
 
@@ -27,6 +30,9 @@ interface AttendanceRecordDao {
 
     @Query("SELECT * FROM attendance_records WHERE recordId = :recordId")
     suspend fun getRecordById(recordId: String): AttendanceRecordEntity?
+
+    @Delete
+    suspend fun deleteRecords(records: List<AttendanceRecordEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertRecord(record: AttendanceRecordEntity)
