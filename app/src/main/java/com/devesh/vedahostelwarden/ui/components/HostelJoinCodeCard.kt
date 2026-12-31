@@ -1,5 +1,7 @@
 package com.devesh.vedahostelwarden.ui.components
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -33,7 +35,16 @@ fun shareHostelCode(context: Context, hostelName: String, code: String) {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, shareText)
     }
-    context.startActivity(Intent.createChooser(shareIntent, "Share Hostel Code"))
+    val chooserIntent = Intent.createChooser(shareIntent, "Share Hostel Code").apply {
+        if (context !is Activity) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+    try {
+        context.startActivity(chooserIntent)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "No app available to share Hostel Code", Toast.LENGTH_SHORT).show()
+    }
 }
 
 @Composable
