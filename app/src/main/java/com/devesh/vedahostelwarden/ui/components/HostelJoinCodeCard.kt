@@ -1,7 +1,5 @@
 package com.devesh.vedahostelwarden.ui.components
 
-import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -30,21 +28,12 @@ fun copyHostelCode(context: Context, code: String) {
 
 fun shareHostelCode(context: Context, hostelName: String, code: String) {
     if (code.isBlank()) return
-    val shareText = "Join $hostelName on VEDA Smart Student using Hostel Code: $code"
+    val shareText = "Join $hostelName on VEDA Residence using Hostel Code: $code"
     val shareIntent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, shareText)
     }
-    val chooserIntent = Intent.createChooser(shareIntent, "Share Hostel Code").apply {
-        if (context !is Activity) {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-    }
-    try {
-        context.startActivity(chooserIntent)
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "No app available to share Hostel Code", Toast.LENGTH_SHORT).show()
-    }
+    context.startActivity(Intent.createChooser(shareIntent, "Share Hostel Code"))
 }
 
 @Composable
@@ -100,7 +89,7 @@ fun HostelJoinCodeCard(
 
             if (!hasCode) {
                 Text(
-                    text = "Generate a hostel code so students can join ${hostel.name} automatically from VEDA Smart Student.",
+                    text = "Generate a hostel code so students can join ${hostel.name} automatically from VEDA Residence.",
                     style = MaterialTheme.typography.bodySmall.copy(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

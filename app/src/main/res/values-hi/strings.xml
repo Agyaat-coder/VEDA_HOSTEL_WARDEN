@@ -1,6 +1,6 @@
 <resources>
     <!-- App & General -->
-    <string name="app_name">वेदा स्मार्ट वार्डन</string>
+    <string name="app_name">VEDA Warden</string>
     <string name="veda_tagline">प्रबंधन। निगरानी। सहायता।</string>
     <string name="for_better_hostel_life">बेहतर छात्रावास जीवन के लिए।</string>
     <string name="ok">ठीक है</string>

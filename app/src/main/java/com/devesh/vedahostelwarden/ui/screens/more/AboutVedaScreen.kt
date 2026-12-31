@@ -51,18 +51,17 @@ fun AboutVedaScreen(
                             .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Shield,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(40.dp)
-                        )
+                        androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(com.devesh.vedahostelwarden.R.drawable.ic_veda_logo),
+                contentDescription = "VEDA Warden logo",
+                modifier = Modifier.size(64.dp)
+            )
                     }
 
                     Spacer(modifier = Modifier.height(VedaSpacing.md))
 
                     Text(
-                        text = "VEDA Smart Warden",
+                        text = "VEDA Warden",
                         style = MaterialTheme.typography.titleLarge.copy(
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold

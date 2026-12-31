@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -24,18 +23,9 @@ private val Mint = Color(0xFF9FFCCA)
 @Composable
 internal fun PremiumBrand(action: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Canvas(Modifier.size(26.dp, 22.dp)) {
-            val w = size.width
-            val h = size.height
-            drawPath(Path().apply {
-                moveTo(0f, 0f); lineTo(w*.34f, 0f); lineTo(w*.67f, h); lineTo(w*.33f,h); close()
-            }, Color(0xFF315DF7))
-            drawPath(Path().apply {
-                moveTo(w*.66f, 0f); lineTo(w,0f); lineTo(w*.67f,h); lineTo(w*.33f,h); close()
-            }, Color(0xFF159AFF))
-        }
-        Text("VEDA", Modifier.padding(start = 6.dp).weight(1f), fontWeight = FontWeight.Bold,
-            fontSize = 21.sp, color = MaterialTheme.colorScheme.onBackground)
+        Image(painterResource(R.drawable.ic_veda_logo), null, Modifier.size(34.dp))
+        Text("VEDA Warden", Modifier.padding(start = 8.dp).weight(1f), fontWeight = FontWeight.Bold,
+            fontSize = 20.sp, color = MaterialTheme.colorScheme.onBackground, maxLines = 1)
         action()
     }
 }

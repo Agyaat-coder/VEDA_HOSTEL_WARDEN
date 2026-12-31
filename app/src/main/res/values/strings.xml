@@ -1,6 +1,6 @@
 <resources>
     <!-- App & General -->
-    <string name="app_name">VEDA Smart Warden</string>
+    <string name="app_name">VEDA Warden</string>
     <string name="veda_tagline">Smarter management, seamless care.</string>
     <string name="hostel_control" translatable="false">HOSTEL CONTROL</string>
     <string name="developer_credits" translatable="false">Created by Devesh Dwivedi and Aman Yadav</string>

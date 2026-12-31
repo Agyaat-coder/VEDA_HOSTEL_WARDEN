@@ -6,7 +6,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// Centralized Material 3 Typography System for VEDA Smart Warden
+// Centralized Material 3 Typography System for VEDA Warden
 val Typography = Typography(
     displayMedium = TextStyle(
         fontFamily = FontFamily.Serif,

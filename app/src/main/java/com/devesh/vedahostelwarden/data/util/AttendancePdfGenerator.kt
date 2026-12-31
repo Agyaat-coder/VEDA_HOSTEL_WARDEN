@@ -242,7 +242,7 @@ object AttendancePdfGenerator {
                     canvas.drawText("Monthly summary: Present $monthlyPresentTotal  |  Absent $monthlyAbsentTotal  |  Attendance $attendanceRate", startX, pageHeight - 40f, paintFooter)
                     val legend = "Legend: P = Present | A = Absent | — = Not Marked | Timezone: Asia/Kolkata | % = P / (P + A)"
                     canvas.drawText(legend, startX, pageHeight - 12f, paintFooter)
-                    canvas.drawText("VEDA Smart Hostel  •  Monthly Attendance Register", startX, pageHeight - 28f, paintFooter)
+                    canvas.drawText("VEDA Warden  •  Monthly Attendance Register", startX, pageHeight - 28f, paintFooter)
                     canvas.drawText("Warden signature: __________________________", pageWidth - 235f, pageHeight - 28f, paintFooter)
 
                     pdfDoc.finishPage(page)

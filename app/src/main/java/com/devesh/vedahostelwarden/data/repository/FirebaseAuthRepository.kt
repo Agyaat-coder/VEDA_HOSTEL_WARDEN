@@ -109,7 +109,7 @@ object FirebaseAuthRepository : AuthRepository {
      */
     private fun verifySupportedWardenProvider(user: FirebaseUser): String? {
         if (user.isAnonymous) {
-            return "Anonymous accounts cannot access VEDA Smart Warden."
+            return "Anonymous accounts cannot access VEDA Warden."
         }
         val hasPasswordProvider = user.providerData.any {
             it.providerId == EmailAuthProvider.PROVIDER_ID

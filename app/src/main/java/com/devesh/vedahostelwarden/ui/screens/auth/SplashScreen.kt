@@ -89,7 +89,7 @@ fun SplashScreen(
 
             // App Name
             Text(
-                text = "VEDA Smart Warden",
+                text = "VEDA Warden",
                 style = MaterialTheme.typography.headlineMedium.copy(
                     color = MaterialTheme.colorScheme.onBackground,
                     fontWeight = FontWeight.ExtraBold,
