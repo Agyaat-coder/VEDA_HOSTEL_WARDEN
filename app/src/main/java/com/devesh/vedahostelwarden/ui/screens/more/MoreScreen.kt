@@ -44,7 +44,6 @@ fun MoreScreen(
         topBar = {
             VedaTopBar(
                 title = "More",
-                subtitle = "Manage your hostel"
             )
         },
         containerColor = MaterialTheme.colorScheme.background

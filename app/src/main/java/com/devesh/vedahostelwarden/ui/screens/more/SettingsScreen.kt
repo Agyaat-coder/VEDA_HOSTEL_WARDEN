@@ -67,7 +67,6 @@ fun SettingsScreen(
         topBar = {
             VedaTopBar(
                 title = "Settings",
-                subtitle = "Appearance, notifications and account",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )
@@ -241,7 +240,7 @@ fun SettingsScreen(
             VedaCard(backgroundColor = MaterialTheme.colorScheme.raisedSurface) {
                 SettingsOptionItem(
                     title = if (hasNotifPermission) "Android notifications enabled" else "Enable Android notifications",
-                    subtitle = if (hasNotifPermission) "VEDA can display alerts allowed by your preferences." else "Android is blocking VEDA alerts. Open Android settings to allow notifications.",
+                    subtitle = if (hasNotifPermission) "" else "Open Android settings to allow alerts.",
                     icon = if (hasNotifPermission) Icons.Filled.NotificationsActive else Icons.Filled.NotificationsOff,
                     onClick = {
                         permissionLauncher.launch(
@@ -253,7 +252,7 @@ fun SettingsScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 NotificationToggleItem(
                     title = "New Student Joins",
-                    subtitle = "Allow alerts for new student joins when updates are received",
+                    subtitle = "",
                     icon = Icons.Filled.PersonAdd,
                     checked = newStudentAlerts,
                     onCheckedChange = { WardenNotificationPreferences.setNewStudentJoined(context, it) }
@@ -261,7 +260,7 @@ fun SettingsScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 NotificationToggleItem(
                     title = "Support Reports",
-                    subtitle = "Allow alerts for student complaints when updates are received",
+                    subtitle = "",
                     icon = Icons.Filled.ReportProblem,
                     checked = supportReportAlerts,
                     onCheckedChange = { WardenNotificationPreferences.setSupportReports(context, it) }
@@ -269,7 +268,7 @@ fun SettingsScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 NotificationToggleItem(
                     title = "Student Feedback",
-                    subtitle = "Allow alerts for feedback when updates are received",
+                    subtitle = "",
                     icon = Icons.Filled.RateReview,
                     checked = feedbackAlerts,
                     onCheckedChange = { WardenNotificationPreferences.setStudentFeedback(context, it) }
@@ -277,7 +276,7 @@ fun SettingsScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 NotificationToggleItem(
                     title = "Check VEDA Reminder",
-                    subtitle = "A local reminder around four hours after leaving VEDA (Android may delay it)",
+                    subtitle = "About 4 hours after leaving VEDA; Android may delay it.",
                     icon = Icons.Filled.Notifications,
                     checked = checkReminderEnabled,
                     onCheckedChange = { LocalCheckReminder.setEnabled(context, it) }
@@ -354,7 +353,7 @@ fun SettingsScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 SettingsOptionItem(
                     title = "Attendance Schedule",
-                    subtitle = "Configure Morning & Evening timing windows",
+                    subtitle = "",
                     icon = Icons.Filled.Schedule,
                     onClick = onNavigateToAttendanceSchedule
                 )
@@ -366,7 +365,7 @@ fun SettingsScreen(
             VedaCard(backgroundColor = MaterialTheme.colorScheme.raisedSurface) {
                 SettingsOptionItem(
                     title = "About VEDA",
-                    subtitle = "Version 1.0.0 • Hostel Management System",
+                    subtitle = "Version 1.0.0",
                     icon = Icons.Filled.Info,
                     onClick = onNavigateToAbout
                 )
@@ -571,13 +570,15 @@ fun SettingsOptionItem(
                     fontWeight = FontWeight.Bold
                 )
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            if (subtitle.isNotBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 )
-            )
+            }
         }
 
         Icon(
@@ -628,13 +629,15 @@ private fun NotificationToggleItem(
                     fontWeight = FontWeight.Bold
                 )
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            if (subtitle.isNotBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 )
-            )
+            }
         }
 
         Spacer(modifier = Modifier.width(VedaSpacing.sm))

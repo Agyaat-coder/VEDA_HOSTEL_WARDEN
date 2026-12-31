@@ -43,7 +43,6 @@ fun CreateNoticeScreen(
         topBar = {
             VedaTopBar(
                 title = "Create Notice",
-                subtitle = "Share an update with your hostel",
                 showBackButton = true,
                 onBackClick = leaveForm
             )

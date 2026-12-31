@@ -43,7 +43,6 @@ fun ProfileScreen(
         topBar = {
             VedaTopBar(
                 title = "Warden Profile",
-                subtitle = "Account & Personal Details",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )

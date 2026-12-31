@@ -54,7 +54,6 @@ fun CreateHostelScreen(
         topBar = {
             VedaTopBar(
                 title = "Create Hostel",
-                subtitle = "Set up your hostel structure",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )

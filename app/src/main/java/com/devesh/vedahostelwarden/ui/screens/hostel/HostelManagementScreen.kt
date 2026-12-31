@@ -225,43 +225,38 @@ fun HostelManagementScreen(
 
             // Management Action Tiles
             item {
-                VedaSectionHeader(title = "Management Modules")
+                VedaSectionHeader(title = "Manage hostel")
                 Spacer(modifier = Modifier.height(VedaSpacing.xs))
 
                 Column(verticalArrangement = Arrangement.spacedBy(VedaSpacing.sm)) {
                     if (hostel != null) {
                         ManagementTile(
-                            title = "Edit Hostel Information",
-                            subtitle = "Update name, address, location, and description",
+                            title = "Hostel details",
                             icon = Icons.Filled.Edit,
                             onClick = onNavigateToEditHostel
                         )
                     }
 
                     ManagementTile(
-                        title = "Manage Rooms & Occupancy",
-                        subtitle = "View floor plans, room capacities, and open slots",
+                        title = "Rooms & occupancy",
                         icon = Icons.Filled.MeetingRoom,
                         onClick = onNavigateToRooms
                     )
 
                     ManagementTile(
-                        title = "Important Hostel Contacts",
-                        subtitle = "Manage Warden Office, Security Desk, Mess numbers",
+                        title = "Hostel contacts",
                         icon = Icons.Filled.Contacts,
                         onClick = onNavigateToContacts
                     )
 
                     ManagementTile(
-                        title = "Weekly Mess Menu",
-                        subtitle = "Update Breakfast, Lunch & Dinner schedule",
+                        title = "Mess menu",
                         icon = Icons.Filled.Restaurant,
                         onClick = onNavigateToMessMenu
                     )
 
                     ManagementTile(
-                        title = "Reports & Analytics",
-                        subtitle = "Attendance logs, occupancy trends, and reports",
+                        title = "Reports & feedback",
                         icon = Icons.Filled.BarChart,
                         onClick = onNavigateToReports
                     )
@@ -302,7 +297,6 @@ private fun HostelStatItem(label: String, value: String, icon: ImageVector) {
 @Composable
 private fun ManagementTile(
     title: String,
-    subtitle: String,
     icon: ImageVector,
     onClick: () -> Unit
 ) {
@@ -336,13 +330,6 @@ private fun ManagementTile(
                     style = MaterialTheme.typography.titleMedium.copy(
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold
-                    )
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 )
             }

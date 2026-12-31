@@ -64,7 +64,6 @@ fun AttendanceScheduleScreen(
         topBar = {
             VedaTopBar(
                 title = "Attendance Schedule",
-                subtitle = "Set the daily opening and closing times",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )

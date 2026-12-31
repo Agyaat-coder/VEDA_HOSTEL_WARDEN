@@ -77,7 +77,6 @@ fun AttendanceHistoryScreen(
         topBar = {
             VedaTopBar(
                 title = "Attendance History",
-                subtitle = "Browse recorded sessions",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )

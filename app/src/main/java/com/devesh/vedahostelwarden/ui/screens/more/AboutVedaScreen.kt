@@ -22,7 +22,6 @@ fun AboutVedaScreen(
         topBar = {
             VedaTopBar(
                 title = "About VEDA",
-                subtitle = "Hostel Management System",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )
@@ -81,7 +80,7 @@ fun AboutVedaScreen(
                     Spacer(modifier = Modifier.height(VedaSpacing.md))
 
                     Text(
-                        text = "VEDA is a comprehensive Hostel Management System designed for seamless administration, real-time attendance tracking, student activation, notices, mess management, and hostel security.",
+                        text = "Manage hostel attendance, students, rooms, notices and mess menus.",
                         style = MaterialTheme.typography.bodyMedium.copy(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         ),

@@ -68,7 +68,6 @@ fun MessMenuScreen(
         topBar = {
             VedaTopBar(
                 title = "Mess menu",
-                subtitle = "Manage meals for each day of the week",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )
@@ -439,12 +438,6 @@ fun DayMenuEditorModalBottomSheet(
                         style = MaterialTheme.typography.titleLarge.copy(
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold
-                        )
-                    )
-                    Text(
-                        text = "3 Daily Meals Schedule",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     )
                 }

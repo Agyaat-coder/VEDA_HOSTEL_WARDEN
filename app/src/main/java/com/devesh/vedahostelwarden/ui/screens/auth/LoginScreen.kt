@@ -94,7 +94,7 @@ fun LoginScreen(
         ) {
             Spacer(modifier = Modifier.height(VedaSpacing.sm))
 
-            com.devesh.vedahostelwarden.ui.components.CampusHeader("Smart Warden")
+            com.devesh.vedahostelwarden.ui.components.CampusHeader("Warden")
             Spacer(modifier = Modifier.height(VedaSpacing.sm))
 
             Text(

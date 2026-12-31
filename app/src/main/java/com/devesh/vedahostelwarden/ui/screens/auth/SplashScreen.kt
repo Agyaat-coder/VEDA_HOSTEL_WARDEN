@@ -98,39 +98,7 @@ fun SplashScreen(
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(VedaSpacing.sm))
-
-            // Warden Product Badge / Label
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.padding(vertical = VedaSpacing.xs)
-            ) {
-                Text(
-                    text = stringResource(id = R.string.hostel_control),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.5.sp,
-                        fontSize = 12.sp
-                    ),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(VedaSpacing.md))
-
-            // Tagline
-            Text(
-                text = stringResource(id = R.string.veda_tagline),
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Medium
-                ),
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(VedaSpacing.xxxl))
+            Spacer(modifier = Modifier.height(VedaSpacing.lg))
 
             if (sessionState is AuthSessionState.RecoverableError) {
                 val errorMsg = (sessionState as AuthSessionState.RecoverableError).message
