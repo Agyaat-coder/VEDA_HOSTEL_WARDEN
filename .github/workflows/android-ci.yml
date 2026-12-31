@@ -5,6 +5,7 @@ on:
     branches: [feat/veda-premium-ui]
   pull_request:
     branches: [master]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,6 +13,7 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -19,10 +21,42 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        shell: bash
+        run: |
+          sdkmanager="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$sdkmanager" ]]; then
+            sdkmanager="$(find "${ANDROID_HOME}/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
+          fi
+          test -x "$sdkmanager"
+          set +o pipefail
+          yes | "$sdkmanager" --licenses
+          set -o pipefail
+          if [[ ! -f "${ANDROID_HOME}/platforms/android-37.0/android.jar" && ! -f "${ANDROID_HOME}/platforms/android-37/android.jar" ]]; then
+            packages="$("$sdkmanager" --list)"
+            if grep -Eq '^[[:space:]]*platforms;android-37\.0[[:space:]]*\|' <<< "$packages"; then
+              "$sdkmanager" --install "platforms;android-37.0"
+            elif grep -Eq '^[[:space:]]*platforms;android-37[[:space:]]*\|' <<< "$packages"; then
+              "$sdkmanager" --install "platforms;android-37"
+            else
+              echo "::error::Android SDK platform 37 is unavailable on this runner"
+              exit 1
+            fi
+          fi
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
       - name: Run unit tests and assemble debug APK
-        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
+        run: bash ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
+      - name: Upload unit-test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-apk
+          path: app/build/outputs/apk/debug/*.apk
