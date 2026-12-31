@@ -163,6 +163,7 @@ fun MainScreen(
                     onNavigateToAttendance = {
                         coroutineScope.launch { pagerState.animateScrollToPage(2) }
                     },
+                    onNavigateToAttendanceSchedule = onNavigateToCreateSession,
                     onNavigateToLiveAttendance = onNavigateToLiveAttendance,
                     onReviewUnmarked = onReviewUnmarked,
                     onRooms = onNavigateToRooms,

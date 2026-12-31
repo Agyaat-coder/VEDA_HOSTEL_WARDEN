@@ -102,6 +102,9 @@ class LocalFirstHostelRepository(private val context: Context) : HostelRepositor
     val failedSyncCount: StateFlow<Int> = db.syncQueueDao().getFailedCountFlow()
         .stateIn(scope, SharingStarted.Eagerly, 0)
 
+    val retryableFailedSyncCount: StateFlow<Int> = db.syncQueueDao().getRetryableFailedCountFlow()
+        .stateIn(scope, SharingStarted.Eagerly, 0)
+
     private var hostelListener: ListenerRegistration? = null
     private var roomsListener: ListenerRegistration? = null
     private var contactsListener: ListenerRegistration? = null

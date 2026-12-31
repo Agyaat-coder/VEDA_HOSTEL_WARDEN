@@ -58,13 +58,16 @@ fun SettingsScreen(
     val hostel by profileViewModel.hostel.collectAsState()
     val pendingSync by RepositoryProvider.hostelRepository.pendingSyncCount.collectAsState()
     val failedSync by RepositoryProvider.hostelRepository.failedSyncCount.collectAsState()
+    val retryableFailedSync by RepositoryProvider.hostelRepository.retryableFailedSyncCount.collectAsState()
+    var retryingSync by remember { mutableStateOf(false) }
+    var retryMessage by remember { mutableStateOf<String?>(null) }
     var showSignOutDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             VedaTopBar(
                 title = "Settings",
-                subtitle = "Appearance, language and account",
+                subtitle = "Appearance, notifications and account",
                 showBackButton = true,
                 onBackClick = onNavigateBack
             )
@@ -228,9 +231,9 @@ fun SettingsScreen(
                 )
             }
             val permissionLauncher = rememberLauncherForActivityResult(
-                ActivityResultContracts.RequestPermission()
-            ) { granted ->
-                hasNotifPermission = granted && NotificationManagerCompat.from(context).areNotificationsEnabled()
+                ActivityResultContracts.StartActivityForResult()
+            ) {
+                hasNotifPermission = NotificationManagerCompat.from(context).areNotificationsEnabled()
             }
 
             VedaSectionHeader(title = "Notifications")
@@ -238,25 +241,19 @@ fun SettingsScreen(
             VedaCard(backgroundColor = MaterialTheme.colorScheme.raisedSurface) {
                 SettingsOptionItem(
                     title = if (hasNotifPermission) "Android notifications enabled" else "Enable Android notifications",
-                    subtitle = if (hasNotifPermission) "VEDA can display alerts allowed by your preferences." else "Android is blocking VEDA alerts. Tap to grant notification permission.",
+                    subtitle = if (hasNotifPermission) "VEDA can display alerts allowed by your preferences." else "Android is blocking VEDA alerts. Open Android settings to allow notifications.",
                     icon = if (hasNotifPermission) Icons.Filled.NotificationsActive else Icons.Filled.NotificationsOff,
                     onClick = {
-                        if (!hasNotifPermission) {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                context.startActivity(
-                                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                )
-                            }
-                        }
+                        permissionLauncher.launch(
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        )
                     }
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 NotificationToggleItem(
                     title = "New Student Joins",
-                    subtitle = "Alert when a student joins with the hostel code",
+                    subtitle = "Allow alerts for new student joins when updates are received",
                     icon = Icons.Filled.PersonAdd,
                     checked = newStudentAlerts,
                     onCheckedChange = { WardenNotificationPreferences.setNewStudentJoined(context, it) }
@@ -264,7 +261,7 @@ fun SettingsScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 NotificationToggleItem(
                     title = "Support Reports",
-                    subtitle = "Alert when a student submits a complaint or issue",
+                    subtitle = "Allow alerts for student complaints when updates are received",
                     icon = Icons.Filled.ReportProblem,
                     checked = supportReportAlerts,
                     onCheckedChange = { WardenNotificationPreferences.setSupportReports(context, it) }
@@ -272,7 +269,7 @@ fun SettingsScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 NotificationToggleItem(
                     title = "Student Feedback",
-                    subtitle = "Alert when a student posts hostel or mess feedback",
+                    subtitle = "Allow alerts for feedback when updates are received",
                     icon = Icons.Filled.RateReview,
                     checked = feedbackAlerts,
                     onCheckedChange = { WardenNotificationPreferences.setStudentFeedback(context, it) }
@@ -280,7 +277,7 @@ fun SettingsScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 NotificationToggleItem(
                     title = "Check VEDA Reminder",
-                    subtitle = "A local reminder after four hours away from the app",
+                    subtitle = "A local reminder around four hours after leaving VEDA (Android may delay it)",
                     icon = Icons.Filled.Notifications,
                     checked = checkReminderEnabled,
                     onCheckedChange = { LocalCheckReminder.setEnabled(context, it) }
@@ -302,20 +299,47 @@ fun SettingsScreen(
                             text = when {
                                 failedSync > 0 -> "Some changes need attention"
                                 pendingSync > 0 -> "Changes waiting to sync"
-                                else -> "All changes synced"
+                                else -> "No local changes waiting"
                             },
                             style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                         )
                         Text(
                             text = when {
-                                failedSync > 0 -> "$failedSync change(s) reached the retry limit. $pendingSync total pending."
+                                failedSync > 0 -> "$failedSync change(s) need attention. $pendingSync waiting to sync."
                                 pendingSync > 0 -> "$pendingSync local change(s) will sync when internet is available."
-                                else -> "Your local changes are up to date with the server."
+                                else -> "No changes are currently in the local sync queue."
                             },
                             style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
                         )
                     }
                 }
+                if (retryableFailedSync > 0) {
+                    TextButton(
+                        enabled = !retryingSync,
+                        onClick = {
+                            retryingSync = true
+                            retryMessage = null
+                            scope.launch {
+                                try {
+                                    com.devesh.vedahostelwarden.data.sync.SyncManager.retryFailedChanges(context.applicationContext)
+                                    retryMessage = "Retry scheduled. Changes will sync when connected."
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    retryMessage = "Could not schedule retry. Please try again."
+                                } finally {
+                                    retryingSync = false
+                                }
+                            }
+                        }
+                    ) { Text(if (retryingSync) "Scheduling…" else "Retry failed changes") }
+                }
+                if (failedSync > retryableFailedSync) {
+                    Text("Some changes require correction before syncing. Review the affected entries or contact support.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                retryMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
 
             // Hostel Settings

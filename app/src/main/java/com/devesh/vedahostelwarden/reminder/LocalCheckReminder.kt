@@ -59,7 +59,9 @@ object LocalCheckReminder {
     @Synchronized
     fun onClosed(context: Context) {
         if (!context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, true)) return
-        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val user = FirebaseAuth.getInstance().currentUser ?: return
+        if (user.isAnonymous) return
+        val uid = user.uid
         val token = java.util.UUID.randomUUID().toString()
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("uid", uid).putString("token", token).apply()
@@ -72,12 +74,14 @@ object LocalCheckReminder {
     @Synchronized
     fun postIfDue(context: Context, token: String?): Result {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_ENABLED, true)) return Result.SKIP
         val uid = prefs.getString("uid", null) ?: return Result.SKIP
         if (token == null || token != prefs.getString("token", null)) return Result.SKIP
         if (FirebaseAuth.getInstance().currentUser?.uid != uid) return Result.SKIP
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context,
                 android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return Result.SKIP
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (!manager.areNotificationsEnabled()) return Result.SKIP
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(
             NotificationChannel("veda_check_reminders", "Check-in reminders", NotificationManager.IMPORTANCE_DEFAULT))
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -89,7 +93,7 @@ object LocalCheckReminder {
             .setContentText("Open VEDA to check for updates.")
             .setContentIntent(pending).setAutoCancel(true).build()
         manager.notify(42109, notification)
-        prefs.edit().clear().apply()
+        prefs.edit().remove("uid").remove("token").apply()
         return Result.POSTED
     }
 

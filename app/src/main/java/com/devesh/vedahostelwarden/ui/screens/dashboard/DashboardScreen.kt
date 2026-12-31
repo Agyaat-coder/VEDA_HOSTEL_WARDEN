@@ -40,6 +40,7 @@ fun DashboardScreen(
     onNavigateToHostelManagement: () -> Unit,
     onNavigateToStudents: () -> Unit,
     onNavigateToAttendance: () -> Unit,
+    onNavigateToAttendanceSchedule: () -> Unit,
     onNavigateToLiveAttendance: (String) -> Unit,
     onReviewUnmarked: (String) -> Unit,
     onRooms: () -> Unit,
@@ -111,11 +112,11 @@ fun DashboardScreen(
             Text(SimpleDateFormat("EEEE, dd MMMM", Locale.getDefault()).apply { timeZone = tz }.format(now),
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = .72f))
         }
-        if (pendingSync > 0) {
+        if (pendingSync > 0 || failedSync > 0) {
             item {
                 PremiumGroup(if (failedSync > 0) "Sync needs attention" else "Saved locally · waiting to sync") {
                     Text(
-                        if (failedSync > 0) "$failedSync change(s) reached the retry limit. They remain saved locally and are not confirmed on the server."
+                        if (failedSync > 0) "$failedSync change(s) need attention. Open Settings → Data sync for next steps."
                         else "$pendingSync change(s) are saved on this device and will sync when internet is available.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -131,7 +132,7 @@ fun DashboardScreen(
             }
         } else {
             val setupTasks = listOf(
-                Triple("Configure attendance schedule", schedule?.isConfigured == true, onNavigateToAttendance),
+                Triple("Configure attendance schedule", schedule?.isConfigured == true, onNavigateToAttendanceSchedule),
                 Triple("Add hostel rooms", rooms.isNotEmpty(), onRooms),
                 Triple("Activate student join code", !hostel?.hostelCode.isNullOrBlank() && hostelCodeActive == true, onNavigateToHostelManagement),
                 Triple("Add hostel contacts", contacts.isNotEmpty(), onNavigateToContacts),

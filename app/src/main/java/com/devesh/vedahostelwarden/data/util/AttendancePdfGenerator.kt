@@ -17,7 +17,7 @@ import java.util.*
 object AttendancePdfGenerator {
 
     private const val IST_ZONE_ID = "Asia/Kolkata"
-    private const val MAX_ROWS_PER_PAGE = 25
+    private const val MAX_ROWS_PER_PAGE = 24
 
     fun generateMonthlyRegister(
         context: Context,
@@ -71,30 +71,30 @@ object AttendancePdfGenerator {
                 .associateBy { Pair(it.sessionId, it.studentId) }
 
             // Paints
-            val paintTitle = Paint().apply {
+            val paintTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.BLACK
                 textSize = 16f
                 isFakeBoldText = true
                 textAlign = Paint.Align.CENTER
             }
-            val paintSubtitle = Paint().apply {
+            val paintSubtitle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.DKGRAY
                 textSize = 11f
                 isFakeBoldText = true
                 textAlign = Paint.Align.CENTER
             }
-            val paintHeaderCell = Paint().apply {
+            val paintHeaderCell = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.BLACK
                 textSize = 6.5f
                 isFakeBoldText = true
                 textAlign = Paint.Align.CENTER
             }
-            val paintCell = Paint().apply {
+            val paintCell = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.BLACK
                 textSize = 6.5f
                 textAlign = Paint.Align.CENTER
             }
-            val paintCellLeft = Paint().apply {
+            val paintCellLeft = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.BLACK
                 textSize = 7f
                 textAlign = Paint.Align.LEFT
@@ -108,11 +108,18 @@ object AttendancePdfGenerator {
                 color = Color.rgb(230, 235, 245)
                 style = Paint.Style.FILL
             }
-            val paintFooter = Paint().apply {
+            val paintFooter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.DKGRAY
                 textSize = 7.5f
             }
 
+            fun fitText(text: String, paint: Paint, width: Float): String {
+                if (paint.measureText(text) <= width) return text
+                val ellipsis = "…"
+                val length = paint.breakText(text, true, (width - paint.measureText(ellipsis)).coerceAtLeast(0f), null)
+                return text.take(length) + ellipsis
+            }
+            val totalPages = 2 * ((sortedStudents.size + MAX_ROWS_PER_PAGE - 1) / MAX_ROWS_PER_PAGE).coerceAtLeast(1)
             var pageNumber = 1
             val generatedAt = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US).apply { timeZone = istZone }.format(Date())
 
@@ -139,23 +146,24 @@ object AttendancePdfGenerator {
                     val canvas: Canvas = page.canvas
 
                     // Header
-                    canvas.drawText(hostelName.ifBlank { "VEDA HOSTEL" }, pageWidth / 2f, 26f, paintTitle)
+                    canvas.drawText(fitText(hostelName.ifBlank { "VEDA HOSTEL" }, paintTitle, pageWidth - 40f), pageWidth / 2f, 26f, paintTitle)
                     canvas.drawText(monthTitle, pageWidth / 2f, 40f, paintSubtitle)
                     val pageSuffix = if (chunks.size > 1) " (Page ${chunkIdx + 1}/${chunks.size})" else ""
                     canvas.drawText("${sessionType.name} ATTENDANCE$pageSuffix", pageWidth / 2f, 54f, paintSubtitle)
-                    canvas.drawText("Generated: $generatedAt  |  Page $visiblePageNumber", pageWidth / 2f, 68f, paintFooter)
+                    canvas.drawText("Generated: $generatedAt IST  |  Page $visiblePageNumber of $totalPages", 20f, 68f, paintFooter)
 
                     // Table dimensions
                     val startX = 20f
                     val startY = 80f
                     val totalWidth = pageWidth - 40f
-                    val nameColWidth = 140f
+                    val nameColWidth = 150f
+                    val roomColWidth = 40f
                     val summaryColWidth = 22f
                     val summaryTotalWidth = summaryColWidth * 3f // P, A, %
-                    val daysWidth = totalWidth - nameColWidth - summaryTotalWidth
+                    val daysWidth = totalWidth - nameColWidth - roomColWidth - summaryTotalWidth
                     val colWidth = daysWidth / daysInMonth.toFloat()
 
-                    val availableHeight = pageHeight - startY - 30f
+                    val availableHeight = pageHeight - startY - 65f
                     val numRows = studentChunk.size.coerceAtLeast(1) + 1
                     val rowHeight = (availableHeight / numRows.toFloat()).coerceIn(14f, 17.5f)
 
@@ -163,16 +171,18 @@ object AttendancePdfGenerator {
                     canvas.drawRect(startX, startY, startX + totalWidth, startY + rowHeight, paintHeaderBg)
                     canvas.drawRect(startX, startY, startX + totalWidth, startY + rowHeight, paintGrid)
 
-                    canvas.drawText("Student Name (Room)", startX + 4f, startY + rowHeight * 0.68f, paintCellLeft)
+                    canvas.drawText("Student name", startX + 4f, startY + rowHeight * 0.68f, paintCellLeft)
                     canvas.drawLine(startX + nameColWidth, startY, startX + nameColWidth, startY + rowHeight, paintGrid)
 
+                    canvas.drawText("Room", startX + nameColWidth + roomColWidth / 2f, startY + rowHeight * 0.68f, paintHeaderCell)
+                    canvas.drawLine(startX + nameColWidth + roomColWidth, startY, startX + nameColWidth + roomColWidth, startY + rowHeight, paintGrid)
                     for (i in 0 until daysInMonth) {
-                        val colX = startX + nameColWidth + (i * colWidth)
+                        val colX = startX + nameColWidth + roomColWidth + (i * colWidth)
                         canvas.drawText(dayLabels[i], colX + colWidth / 2f, startY + rowHeight * 0.68f, paintHeaderCell)
                         canvas.drawLine(colX + colWidth, startY, colX + colWidth, startY + rowHeight, paintGrid)
                     }
 
-                    val summaryStartX = startX + nameColWidth + daysWidth
+                    val summaryStartX = startX + nameColWidth + roomColWidth + daysWidth
                     canvas.drawText("P", summaryStartX + summaryColWidth * 0.5f, startY + rowHeight * 0.68f, paintHeaderCell)
                     canvas.drawLine(summaryStartX + summaryColWidth, startY, summaryStartX + summaryColWidth, startY + rowHeight, paintGrid)
                     canvas.drawText("A", summaryStartX + summaryColWidth * 1.5f, startY + rowHeight * 0.68f, paintHeaderCell)
@@ -185,9 +195,9 @@ object AttendancePdfGenerator {
                         canvas.drawRect(startX, currentY, startX + totalWidth, currentY + rowHeight, paintGrid)
 
                         val roomLabel = student.roomNumber.ifBlank { "N/A" }
-                        val displayName = "${student.fullName} ($roomLabel)"
-                        val truncatedName = if (displayName.length > 26) displayName.take(24) + ".." else displayName
-                        canvas.drawText(truncatedName, startX + 4f, currentY + rowHeight * 0.68f, paintCellLeft)
+                        canvas.drawText(fitText(student.fullName, paintCellLeft, nameColWidth - 8f), startX + 4f, currentY + rowHeight * 0.68f, paintCellLeft)
+                        canvas.drawText(fitText(roomLabel, paintCell, roomColWidth - 4f), startX + nameColWidth + roomColWidth / 2f, currentY + rowHeight * 0.68f, paintCell)
+                        canvas.drawLine(startX + nameColWidth + roomColWidth, currentY, startX + nameColWidth + roomColWidth, currentY + rowHeight, paintGrid)
                         canvas.drawLine(startX + nameColWidth, currentY, startX + nameColWidth, currentY + rowHeight, paintGrid)
 
                         var presentTotal = 0
@@ -207,7 +217,7 @@ object AttendancePdfGenerator {
                                 }
                                 else -> "—"
                             }
-                            val colX = startX + nameColWidth + (i * colWidth)
+                            val colX = startX + nameColWidth + roomColWidth + (i * colWidth)
                             canvas.drawText(symbol, colX + colWidth / 2f, currentY + rowHeight * 0.68f, paintCell)
                             canvas.drawLine(colX + colWidth, currentY, colX + colWidth, currentY + rowHeight, paintGrid)
                         }
@@ -223,13 +233,16 @@ object AttendancePdfGenerator {
                         currentY += rowHeight
                     }
 
+                    if (studentChunk.isEmpty()) {
+                        canvas.drawText("No students in this register.", startX + 4f, currentY + rowHeight * 0.68f, paintCellLeft)
+                    }
                     // Footer and institutional sign-off space
                     val monthlyMarked = monthlyPresentTotal + monthlyAbsentTotal
                     val attendanceRate = if (monthlyMarked > 0) "${(monthlyPresentTotal * 100) / monthlyMarked}%" else "—"
                     canvas.drawText("Monthly summary: Present $monthlyPresentTotal  |  Absent $monthlyAbsentTotal  |  Attendance $attendanceRate", startX, pageHeight - 40f, paintFooter)
                     val legend = "Legend: P = Present | A = Absent | — = Not Marked | Timezone: Asia/Kolkata | % = P / (P + A)"
                     canvas.drawText(legend, startX, pageHeight - 12f, paintFooter)
-                    canvas.drawText("VEDA Smart Hostel  •  Official Monthly Attendance Register", startX, pageHeight - 28f, paintFooter)
+                    canvas.drawText("VEDA Smart Hostel  •  Monthly Attendance Register", startX, pageHeight - 28f, paintFooter)
                     canvas.drawText("Warden signature: __________________________", pageWidth - 235f, pageHeight - 28f, paintFooter)
 
                     pdfDoc.finishPage(page)
