@@ -3,6 +3,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 
 import androidx.compose.runtime.Composable
@@ -63,8 +66,10 @@ fun AppNavHost(
     }
 
     NavHost(
-        enterTransition = { fadeIn(tween(180)) },
-        exitTransition = { fadeOut(tween(140)) },
+        enterTransition = { fadeIn(tween(240)) + slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 12 } },
+        exitTransition = { fadeOut(tween(170)) },
+        popEnterTransition = { fadeIn(tween(240)) + slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { -it / 16 } },
+        popExitTransition = { fadeOut(tween(170)) + slideOutHorizontally(tween(250, easing = FastOutSlowInEasing)) { it / 12 } },
         navController = rootNavController,
         startDestination = ScreenRoute.Splash.route
     ) {

@@ -1,5 +1,13 @@
 package com.devesh.vedahostelwarden.ui.screens.auth
 
+import com.devesh.vedahostelwarden.ui.components.FluidAuthTheme
+import com.devesh.vedahostelwarden.ui.components.FluidAuthHeader
+import com.devesh.vedahostelwarden.ui.components.FluidAuthForm
+import com.devesh.vedahostelwarden.ui.components.FluidAuthButton
+import com.devesh.vedahostelwarden.ui.components.FluidAuthSecondary
+import com.devesh.vedahostelwarden.ui.components.fluidAuthBackground
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,7 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.devesh.vedahostelwarden.data.repository.AuthSessionState
 import com.devesh.vedahostelwarden.ui.components.VedaButton
 import com.devesh.vedahostelwarden.ui.components.VedaCard
-import com.devesh.vedahostelwarden.ui.components.VedaTextField
+import com.devesh.vedahostelwarden.ui.components.FluidAuthField
 import com.devesh.vedahostelwarden.ui.theme.*
 import com.devesh.vedahostelwarden.viewmodel.AuthViewModel
 
@@ -75,447 +83,406 @@ fun LoginScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding()
-            .padding(horizontal = VedaSpacing.screenPaddingHorizontal),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
+    BackHandler(enabled = isRegistering && pendingProfile == null && !isAuthenticating) {
+        isRegistering = false
+        errorMessage = null
+        passwordVisible = false
+    }
+
+    FluidAuthTheme {
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = VedaSpacing.md)
-                .verticalScroll(rememberScrollState())
+                .fillMaxSize()
+                .fluidAuthBackground(compact = isRegistering || pendingProfile != null)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = VedaSpacing.screenPaddingHorizontal),
+            contentAlignment = Alignment.TopCenter
         ) {
-            Spacer(modifier = Modifier.height(VedaSpacing.sm))
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = VedaSpacing.md)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Spacer(modifier = Modifier.height(VedaSpacing.sm))
 
-            com.devesh.vedahostelwarden.ui.components.CampusHeader("Warden")
-            Spacer(modifier = Modifier.height(VedaSpacing.sm))
+                FluidAuthHeader(compact = isRegistering || pendingProfile != null)
+                Spacer(modifier = Modifier.height(VedaSpacing.sm))
 
-            Text(
-                text = when {
-                    pendingProfile != null -> "Complete Profile"
-                    isRegistering -> "Create Account"
-                    else -> "Welcome Back"
-                },
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.ExtraBold
+                Text(
+                    text = when {
+                        pendingProfile != null -> "Complete Profile"
+                        isRegistering -> "Create Account"
+                        else -> "Welcome Back"
+                    },
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold
+                    )
                 )
-            )
-
-            Spacer(modifier = Modifier.height(VedaSpacing.md))
-
-            if (pendingProfile == null) {
-                // Mode Selector Switch (Segmented Tabs)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), RoundedCornerShape(12.dp))
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (!isRegistering) MaterialTheme.colorScheme.primary else Color.Transparent
-                            )
-                            .clickable {
-                                isRegistering = false
-                                errorMessage = null
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Sign In",
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                color = if (!isRegistering) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (isRegistering) MaterialTheme.colorScheme.primary else Color.Transparent
-                            )
-                            .clickable {
-                                isRegistering = true
-                                errorMessage = null
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Register",
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                color = if (isRegistering) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
-                    }
-                }
 
                 Spacer(modifier = Modifier.height(VedaSpacing.md))
-            }
 
-            // Main Auth Form Card
-            VedaCard(
-                backgroundColor = MaterialTheme.colorScheme.raisedSurface,
-                borderColor = MaterialTheme.colorScheme.outline,
-                contentPadding = 20.dp
-            ) {
-                if (pendingProfile != null) {
-                    // INTERRUPTED REGISTRATION RECOVERY FORM
-                    Text(
-                        text = "Your account was created, but your Warden profile setup was not finished. Confirm your details to continue.",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    )
-
-                    if (pendingProfile.email.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                FluidAuthForm(mode = when {
+                    pendingProfile != null -> "profile"
+                    isRegistering -> "register"
+                    else -> "login"
+                }) {
+                    if (pendingProfile != null) {
+                        // INTERRUPTED REGISTRATION RECOVERY FORM
                         Text(
-                            text = "Signed in as ${pendingProfile.email}",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold
+                            text = "Your account was created, but your Warden profile setup was not finished. Confirm your details to continue.",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         )
-                    }
 
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    VedaTextField(
-                        value = completeName,
-                        onValueChange = {
-                            completeName = it
-                            errorMessage = null
-                        },
-                        label = "Full Name",
-                        placeholder = "Aman Yadav",
-                        leadingIcon = Icons.Filled.Person
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    VedaTextField(
-                        value = completePhone,
-                        onValueChange = {
-                            completePhone = it
-                            errorMessage = null
-                        },
-                        label = "Phone Number",
-                        placeholder = "9137506601",
-                        leadingIcon = Icons.Filled.Phone,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
-                    )
-
-                    if (errorMessage != null) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = errorMessage!!,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    VedaButton(
-                        text = if (isAuthenticating) "Saving Profile..." else "Complete Profile",
-                        enabled = !isAuthenticating,
-                        isLoading = isAuthenticating,
-                        onClick = {
-                            if (completeName.isBlank()) {
-                                errorMessage = "Enter your full name."
-                            } else if (completePhone.isBlank() || completePhone.trim().length < 10) {
-                                errorMessage = "Enter a valid 10-digit phone number."
-                            } else {
-                                authViewModel.completeWardenProfile(
-                                    context = context,
-                                    name = completeName,
-                                    phone = completePhone,
-                                    onSuccess = onLoginSuccess,
-                                    onError = { errorMessage = it }
+                        if (pendingProfile.email.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Signed in as ${pendingProfile.email}",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
                                 )
-                            }
+                            )
                         }
-                    )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Cancel & Sign Out",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .clickable(enabled = !isAuthenticating) {
-                                    authViewModel.logout(context) {
-                                        errorMessage = null
-                                        isRegistering = false
-                                    }
+                        FluidAuthField(
+                            value = completeName,
+                            onValueChange = {
+                                completeName = it
+                                errorMessage = null
+                            },
+                            label = "Full Name",
+                            placeholder = "",
+                            leadingIcon = Icons.Filled.Person
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        FluidAuthField(
+                            value = completePhone,
+                            onValueChange = {
+                                completePhone = it
+                                errorMessage = null
+                            },
+                            label = "Phone Number",
+                            placeholder = "9137506601",
+                            leadingIcon = Icons.Filled.Phone,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+                        )
+
+                        if (errorMessage != null) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = errorMessage!!,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(18.dp))
+
+                        FluidAuthButton(
+                            text = if (isAuthenticating) "Saving Profile..." else "Complete Profile",
+                            enabled = !isAuthenticating,
+                            isLoading = isAuthenticating,
+                            onClick = {
+                                if (completeName.isBlank()) {
+                                    errorMessage = "Enter your full name."
+                                } else if (completePhone.isBlank() || completePhone.trim().length < 10) {
+                                    errorMessage = "Enter a valid 10-digit phone number."
+                                } else {
+                                    authViewModel.completeWardenProfile(
+                                        context = context,
+                                        name = completeName,
+                                        phone = completePhone,
+                                        onSuccess = onLoginSuccess,
+                                        onError = { errorMessage = it }
+                                    )
                                 }
-                                .padding(vertical = 4.dp, horizontal = 8.dp)
-                        )
-                    }
-                } else if (!isRegistering) {
-                    // SIGN IN FORM
-                    VedaTextField(
-                        value = loginEmail,
-                        onValueChange = {
-                            loginEmail = it
-                            errorMessage = null
-                        },
-                        label = "Email Address",
-                        placeholder = "warden@veda.edu.in",
-                        leadingIcon = Icons.Filled.Email,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    VedaTextField(
-                        value = loginPassword,
-                        onValueChange = {
-                            loginPassword = it
-                            errorMessage = null
-                        },
-                        label = "Password",
-                        placeholder = "••••••••",
-                        leadingIcon = Icons.Filled.Lock,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            IconButton(
-                                onClick = { passwordVisible = !passwordVisible },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                                    contentDescription = "Toggle Password Visibility",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
                             }
-                        }
-                    )
+                        )
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.CenterEnd
-                    ) {
-                        Text(
-                            text = "Forgot Password?",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .clickable {
-                                    if (loginEmail.isBlank()) {
-                                        errorMessage = "Enter your email address to reset password."
-                                    } else {
-                                        authViewModel.sendPasswordResetEmail(
-                                            email = loginEmail,
-                                            onSuccess = {
-                                                errorMessage = "Password reset instructions sent to ${loginEmail.trim()}"
-                                            },
-                                            onError = { err ->
-                                                errorMessage = err
-                                            }
-                                        )
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Cancel & Sign Out",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable(enabled = !isAuthenticating) {
+                                        authViewModel.logout(context) {
+                                            errorMessage = null
+                                            isRegistering = false
+                                        }
                                     }
+                                    .padding(vertical = 4.dp, horizontal = 8.dp)
+                            )
+                        }
+                    } else if (!isRegistering) {
+                        // SIGN IN FORM
+                        FluidAuthField(
+                            value = loginEmail,
+                            onValueChange = {
+                                loginEmail = it
+                                errorMessage = null
+                            },
+                            label = "Email Address",
+                            placeholder = "",
+                            leadingIcon = Icons.Filled.Email,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        FluidAuthField(
+                            value = loginPassword,
+                            onValueChange = {
+                                loginPassword = it
+                                errorMessage = null
+                            },
+                            label = "Password",
+                            placeholder = "",
+                            leadingIcon = Icons.Filled.Lock,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = { passwordVisible = !passwordVisible },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                                        contentDescription = "Toggle Password Visibility",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
-                                .padding(vertical = 4.dp, horizontal = 4.dp)
-                        )
-                    }
-
-                    if (errorMessage != null) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = errorMessage!!,
-                            color = if (errorMessage!!.contains("sent")) MaterialTheme.colorScheme.success else MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    VedaButton(
-                        text = if (isAuthenticating) "Signing in..." else "Sign In",
-                        enabled = !isAuthenticating,
-                        isLoading = isAuthenticating,
-                        onClick = {
-                            if (loginEmail.isBlank()) {
-                                errorMessage = "Enter your email address."
-                            } else if (loginPassword.isBlank()) {
-                                errorMessage = "Enter your password."
-                            } else {
-                                authViewModel.login(
-                                    context = context,
-                                    email = loginEmail,
-                                    pass = loginPassword,
-                                    onSuccess = onLoginSuccess,
-                                    onError = { errorMessage = it }
-                                )
                             }
+                        )
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            Text(
+                                text = "Forgot Password?",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable {
+                                        if (loginEmail.isBlank()) {
+                                            errorMessage = "Enter your email address to reset password."
+                                        } else {
+                                            authViewModel.sendPasswordResetEmail(
+                                                email = loginEmail,
+                                                onSuccess = {
+                                                    errorMessage = "Password reset instructions sent to ${loginEmail.trim()}"
+                                                },
+                                                onError = { err ->
+                                                    errorMessage = err
+                                                }
+                                            )
+                                        }
+                                    }
+                                    .padding(vertical = 4.dp, horizontal = 4.dp)
+                            )
                         }
-                    )
-                } else {
-                    // REGISTER FORM
-                    VedaTextField(
-                        value = regName,
-                        onValueChange = {
-                            regName = it
-                            errorMessage = null
-                        },
-                        label = "Full Name",
-                        placeholder = "Aman Yadav",
-                        leadingIcon = Icons.Filled.Person
-                    )
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    VedaTextField(
-                        value = regEmail,
-                        onValueChange = {
-                            regEmail = it
-                            errorMessage = null
-                        },
-                        label = "Email Address",
-                        placeholder = "amanyadv.cse@gmail.com",
-                        leadingIcon = Icons.Filled.Email,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    VedaTextField(
-                        value = regPhone,
-                        onValueChange = {
-                            regPhone = it
-                            errorMessage = null
-                        },
-                        label = "Phone Number",
-                        placeholder = "9137506601",
-                        leadingIcon = Icons.Filled.Phone,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    VedaTextField(
-                        value = regPassword,
-                        onValueChange = {
-                            regPassword = it
-                            errorMessage = null
-                        },
-                        label = "Password",
-                        placeholder = "At least 6 characters",
-                        leadingIcon = Icons.Filled.Lock,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            IconButton(
-                                onClick = { passwordVisible = !passwordVisible },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                                    contentDescription = "Toggle Password Visibility",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
+                        if (errorMessage != null) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = errorMessage!!,
+                                color = if (errorMessage!!.contains("sent")) MaterialTheme.colorScheme.success else MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
                         }
-                    )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(18.dp))
 
-                    VedaTextField(
-                        value = regConfirmPassword,
-                        onValueChange = {
-                            regConfirmPassword = it
-                            errorMessage = null
-                        },
-                        label = "Confirm Password",
-                        placeholder = "Re-enter password",
-                        leadingIcon = Icons.Filled.Lock,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation()
-                    )
+                        FluidAuthButton(
+                            text = if (isAuthenticating) "Signing in..." else "Sign In",
+                            enabled = !isAuthenticating,
+                            isLoading = isAuthenticating,
+                            onClick = {
+                                if (loginEmail.isBlank()) {
+                                    errorMessage = "Enter your email address."
+                                } else if (loginPassword.isBlank()) {
+                                    errorMessage = "Enter your password."
+                                } else {
+                                    authViewModel.login(
+                                        context = context,
+                                        email = loginEmail,
+                                        pass = loginPassword,
+                                        onSuccess = onLoginSuccess,
+                                        onError = { errorMessage = it }
+                                    )
+                                }
+                            }
+                        )
+                    } else {
+                        // REGISTER FORM
+                        FluidAuthField(
+                            value = regName,
+                            onValueChange = {
+                                regName = it
+                                errorMessage = null
+                            },
+                            label = "Full Name",
+                            placeholder = "",
+                            leadingIcon = Icons.Filled.Person
+                        )
 
-                    if (errorMessage != null) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = errorMessage!!,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                            modifier = Modifier.padding(horizontal = 4.dp)
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        FluidAuthField(
+                            value = regEmail,
+                            onValueChange = {
+                                regEmail = it
+                                errorMessage = null
+                            },
+                            label = "Email Address",
+                            placeholder = "amanyadv.cse@gmail.com",
+                            leadingIcon = Icons.Filled.Email,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        FluidAuthField(
+                            value = regPhone,
+                            onValueChange = {
+                                regPhone = it
+                                errorMessage = null
+                            },
+                            label = "Phone Number",
+                            placeholder = "9137506601",
+                            leadingIcon = Icons.Filled.Phone,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        FluidAuthField(
+                            value = regPassword,
+                            onValueChange = {
+                                regPassword = it
+                                errorMessage = null
+                            },
+                            label = "Password",
+                            placeholder = "At least 6 characters",
+                            leadingIcon = Icons.Filled.Lock,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = { passwordVisible = !passwordVisible },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                                        contentDescription = "Toggle Password Visibility",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        FluidAuthField(
+                            value = regConfirmPassword,
+                            onValueChange = {
+                                regConfirmPassword = it
+                                errorMessage = null
+                            },
+                            label = "Confirm Password",
+                            placeholder = "Re-enter password",
+                            leadingIcon = Icons.Filled.Lock,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation()
+                        )
+
+                        if (errorMessage != null) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = errorMessage!!,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(18.dp))
+
+                        FluidAuthButton(
+                            text = if (isAuthenticating) "Creating Account..." else "Create Account",
+                            enabled = !isAuthenticating,
+                            isLoading = isAuthenticating,
+                            onClick = {
+                                if (regName.isBlank()) {
+                                    errorMessage = "Enter your full name."
+                                } else if (regEmail.isBlank() || !regEmail.contains("@") || !regEmail.contains(".")) {
+                                    errorMessage = "Enter a valid email address."
+                                } else if (regPhone.isBlank() || regPhone.length < 10) {
+                                    errorMessage = "Enter a valid 10-digit phone number."
+                                } else if (regPassword.isBlank() || regPassword.length < 6) {
+                                    errorMessage = "Password must be at least 6 characters long."
+                                } else if (regPassword != regConfirmPassword) {
+                                    errorMessage = "Passwords do not match."
+                                } else {
+                                    authViewModel.register(
+                                        context = context,
+                                        name = regName,
+                                        email = regEmail,
+                                        phone = regPhone,
+                                        pass = regPassword,
+                                        onSuccess = onLoginSuccess,
+                                        onError = { errorMessage = it }
+                                    )
+                                }
+                            }
                         )
                     }
+                }
 
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    VedaButton(
-                        text = if (isAuthenticating) "Creating Account..." else "Create Account",
+                if (pendingProfile == null) {
+                    Spacer(Modifier.height(22.dp))
+                    FluidAuthSecondary(
+                        text = if (isRegistering) "Back to sign in" else "Create account",
                         enabled = !isAuthenticating,
-                        isLoading = isAuthenticating,
                         onClick = {
-                            if (regName.isBlank()) {
-                                errorMessage = "Enter your full name."
-                            } else if (regEmail.isBlank() || !regEmail.contains("@") || !regEmail.contains(".")) {
-                                errorMessage = "Enter a valid email address."
-                            } else if (regPhone.isBlank() || regPhone.length < 10) {
-                                errorMessage = "Enter a valid 10-digit phone number."
-                            } else if (regPassword.isBlank() || regPassword.length < 6) {
-                                errorMessage = "Password must be at least 6 characters long."
-                            } else if (regPassword != regConfirmPassword) {
-                                errorMessage = "Passwords do not match."
-                            } else {
-                                authViewModel.register(
-                                    context = context,
-                                    name = regName,
-                                    email = regEmail,
-                                    phone = regPhone,
-                                    pass = regPassword,
-                                    onSuccess = onLoginSuccess,
-                                    onError = { errorMessage = it }
-                                )
-                            }
+                            isRegistering = !isRegistering
+                            errorMessage = null
+                            passwordVisible = false
                         }
                     )
                 }
+                Spacer(modifier = Modifier.height(VedaSpacing.md))
             }
-
-            Spacer(modifier = Modifier.height(VedaSpacing.md))
         }
     }
 }
