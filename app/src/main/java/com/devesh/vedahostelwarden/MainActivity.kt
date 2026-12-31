@@ -75,7 +75,11 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
                     ) {
-                        AppNavHost(notification = notification.value, onConsumed = { notification.value = null })
+                        AppNavHost(
+                            onExitApp = { this@MainActivity.finish() },
+                            notification = notification.value,
+                            onConsumed = { notification.value = null }
+                        )
                     }
                 }
             }

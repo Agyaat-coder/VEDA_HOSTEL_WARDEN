@@ -40,8 +40,9 @@
 
     <!-- App Exit Dialog -->
     <string name="exit_veda_title">Exit VEDA?</string>
-    <string name="exit_veda_message">Do you want to exit the Warden app?</string>
+    <string name="exit_veda_message">Are you sure you want to exit the app?</string>
     <string name="exit_app">Exit</string>
+    <string name="stay_in_app">Stay</string>
 
     <!-- Authentication -->
     <string name="sign_in">Sign In</string>

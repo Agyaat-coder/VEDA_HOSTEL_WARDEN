@@ -3,7 +3,6 @@ import com.devesh.vedahostelwarden.ui.components.OfflineStatus
 import com.devesh.vedahostelwarden.ui.components.rememberTabFeedback
 import androidx.compose.foundation.layout.Column
 
-import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
@@ -12,9 +11,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import com.devesh.vedahostelwarden.data.util.findActivity
-import androidx.compose.ui.text.font.FontWeight
+import com.devesh.vedahostelwarden.ui.components.WardenExitDialog
 import com.devesh.vedahostelwarden.ui.components.VedaFab
 import com.devesh.vedahostelwarden.ui.components.VedaFloatingBottomNavigation
 import com.devesh.vedahostelwarden.ui.screens.attendance.AttendanceMainScreen
@@ -27,6 +24,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun MainScreen(
+    onExitApp: () -> Unit,
     authViewModel: AuthViewModel,
     dashboardViewModel: DashboardViewModel,
     studentViewModel: StudentViewModel,
@@ -63,7 +61,6 @@ fun MainScreen(
     val currentRoute = primaryTabs[pagerState.currentPage].route
 
     var showExitDialog by remember { mutableStateOf(false) }
-    val activity = LocalContext.current.findActivity()
 
     BackHandler {
         if (pagerState.currentPage == 0) {
@@ -76,41 +73,11 @@ fun MainScreen(
     }
 
     if (showExitDialog) {
-        AlertDialog(
-            onDismissRequest = { showExitDialog = false },
-            title = {
-                Text(
-                    text = androidx.compose.ui.res.stringResource(com.devesh.vedahostelwarden.R.string.exit_veda_title),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                )
-            },
-            text = {
-                Text(
-                    text = androidx.compose.ui.res.stringResource(com.devesh.vedahostelwarden.R.string.exit_veda_message),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showExitDialog = false
-                        activity?.finish()
-                    }
-                ) {
-                    Text(
-                        text = androidx.compose.ui.res.stringResource(com.devesh.vedahostelwarden.R.string.exit_app),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExitDialog = false }) {
-                    Text(
-                        text = androidx.compose.ui.res.stringResource(com.devesh.vedahostelwarden.R.string.cancel),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
+        WardenExitDialog(
+            onStay = { showExitDialog = false },
+            onExit = {
+                showExitDialog = false
+                onExitApp()
             }
         )
     }

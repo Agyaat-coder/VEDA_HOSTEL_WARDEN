@@ -1,9 +1,11 @@
 package com.devesh.vedahostelwarden.ui.components
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.util.AndroidRuntimeException
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -17,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devesh.vedahostelwarden.data.model.Hostel
+import com.devesh.vedahostelwarden.data.util.findActivity
 import com.devesh.vedahostelwarden.ui.theme.*
 
 fun copyHostelCode(context: Context, code: String) {
@@ -26,14 +29,31 @@ fun copyHostelCode(context: Context, code: String) {
     Toast.makeText(context, "Hostel Code copied!", Toast.LENGTH_SHORT).show()
 }
 
-fun shareHostelCode(context: Context, hostelName: String, code: String) {
-    if (code.isBlank()) return
-    val shareText = "Join $hostelName on VEDA Residence using Hostel Code: $code"
+internal fun hostelCodeShareChooser(hostelName: String, code: String, requiresNewTask: Boolean): Intent {
     val shareIntent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, shareText)
+        putExtra(Intent.EXTRA_TEXT, "Join $hostelName on VEDA Residence using Hostel Code: $code")
     }
-    context.startActivity(Intent.createChooser(shareIntent, "Share Hostel Code"))
+    return Intent.createChooser(shareIntent, "Share Hostel Code").apply {
+        if (requiresNewTask) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+}
+
+fun shareHostelCode(context: Context, hostelName: String, code: String) {
+    if (code.isBlank()) return
+    // A localized configuration context may not wrap an Activity.
+    val activity = context.findActivity()
+    val launchContext = activity ?: context.applicationContext ?: context
+    val chooser = hostelCodeShareChooser(hostelName, code, requiresNewTask = activity == null)
+    try {
+        launchContext.startActivity(chooser)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "Sharing is unavailable. Copy the hostel code instead.", Toast.LENGTH_LONG).show()
+    } catch (_: SecurityException) {
+        Toast.makeText(context, "Sharing is unavailable. Copy the hostel code instead.", Toast.LENGTH_LONG).show()
+    } catch (_: AndroidRuntimeException) {
+        Toast.makeText(context, "Could not open sharing. Copy the hostel code instead.", Toast.LENGTH_LONG).show()
+    }
 }
 
 @Composable

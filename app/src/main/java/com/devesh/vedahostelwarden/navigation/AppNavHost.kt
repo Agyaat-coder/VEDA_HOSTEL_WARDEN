@@ -26,6 +26,7 @@ import com.devesh.vedahostelwarden.viewmodel.*
 
 @Composable
 fun AppNavHost(
+    onExitApp: () -> Unit,
     notification: android.content.Intent? = null,
     onConsumed: () -> Unit = {},
     authViewModel: AuthViewModel = viewModel(),
@@ -108,6 +109,7 @@ fun AppNavHost(
 
         composable(ScreenRoute.Main.route) {
             MainScreen(
+                onExitApp = onExitApp,
                 authViewModel = authViewModel,
                 dashboardViewModel = dashboardViewModel,
                 studentViewModel = studentViewModel,
