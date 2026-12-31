@@ -2,10 +2,13 @@ package com.devesh.vedahostelwarden.navigation
 import com.devesh.vedahostelwarden.ui.components.OfflineStatus
 import com.devesh.vedahostelwarden.ui.components.rememberTabFeedback
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
+import com.devesh.vedahostelwarden.ui.components.fluidPageDepth
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.*
@@ -90,6 +93,7 @@ fun MainScreen(
                 VedaFloatingBottomNavigation(
                     items = bottomNavItems,
                     currentRoute = currentRoute,
+                    pagerPosition = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
                     onItemSelect = { route ->
                         val pageIndex = primaryTabs.indexOfFirst { it.route == route }
                         if (pageIndex >= 0 && pageIndex != pagerState.currentPage) {
@@ -118,65 +122,69 @@ fun MainScreen(
             modifier = Modifier.padding(innerPadding),
             key = { primaryTabs[it].route }
         ) { page ->
-            when (page) {
-                0 -> DashboardScreen(
-                    dashboardViewModel = dashboardViewModel,
-                    onNavigateToCreateHostel = onNavigateToCreateHostel,
-                    onNavigateToHostelManagement = onNavigateToHostel,
-                    onNavigateToStudents = {
-                        openPending = true
-                        coroutineScope.launch { pagerState.animateScrollToPage(1) }
-                    },
-                    onNavigateToAttendance = {
-                        coroutineScope.launch { pagerState.animateScrollToPage(2) }
-                    },
-                    onNavigateToAttendanceSchedule = onNavigateToCreateSession,
-                    onNavigateToLiveAttendance = onNavigateToLiveAttendance,
-                    onReviewUnmarked = onReviewUnmarked,
-                    onRooms = onNavigateToRooms,
-                    onReports = onNavigateToReports,
-                    onNavigateToNotices = {
-                        coroutineScope.launch { pagerState.animateScrollToPage(3) }
-                    },
-                    onNavigateToMessMenu = onNavigateToMessMenu,
-                    onNavigateToContacts = onNavigateToContacts
-                )
-                1 -> StudentListScreen(
-                    openPending = openPending,
-                    onPendingOpened = { openPending = false },
-                    studentViewModel = studentViewModel,
-                    hostelViewModel = hostelViewModel,
-                    onNavigateToStudentDetails = onNavigateToStudentDetails
-                )
-                2 -> AttendanceMainScreen(
-                    attendanceViewModel = attendanceViewModel,
-                    onConfigureScheduleClick = onNavigateToCreateSession,
-                    onLiveAttendanceClick = onNavigateToLiveAttendance,
-                    onHistoryClick = onNavigateToAttendanceHistory
-                )
-                3 -> NoticesScreen(
-                    noticeViewModel = noticeViewModel,
-                    onCreateNoticeClick = onNavigateToCreateNotice
-                )
-                4 -> MoreScreen(
-                    profileViewModel = profileViewModel,
-                    studentViewModel = studentViewModel,
-                    authViewModel = authViewModel,
-                    onNavigateToStudents = {
-                        coroutineScope.launch { pagerState.animateScrollToPage(1) }
-                    },
-                    onNavigateToHostel = onNavigateToHostel,
-                    onNavigateToRooms = onNavigateToRooms,
-                    onNavigateToContacts = onNavigateToContacts,
-                    onNavigateToMessMenu = onNavigateToMessMenu,
-                    onNavigateToReports = onNavigateToReports,
-                    onNavigateToAttendanceSchedule = onNavigateToCreateSession,
-                    onNavigateToProfile = onNavigateToProfile,
-                    onNavigateToSettings = onNavigateToSettings,
-                    onNavigateToHelp = onNavigateToHelp,
-                    onNavigateToAbout = onNavigateToAbout,
-                    onLoggedOut = onLoggedOut
-                )
+            Box(Modifier.fillMaxSize().fluidPageDepth {
+                pagerState.currentPage + pagerState.currentPageOffsetFraction - page
+            }) {
+                when (page) {
+                    0 -> DashboardScreen(
+                        dashboardViewModel = dashboardViewModel,
+                        onNavigateToCreateHostel = onNavigateToCreateHostel,
+                        onNavigateToHostelManagement = onNavigateToHostel,
+                        onNavigateToStudents = {
+                            openPending = true
+                            coroutineScope.launch { pagerState.animateScrollToPage(1) }
+                        },
+                        onNavigateToAttendance = {
+                            coroutineScope.launch { pagerState.animateScrollToPage(2) }
+                        },
+                        onNavigateToAttendanceSchedule = onNavigateToCreateSession,
+                        onNavigateToLiveAttendance = onNavigateToLiveAttendance,
+                        onReviewUnmarked = onReviewUnmarked,
+                        onRooms = onNavigateToRooms,
+                        onReports = onNavigateToReports,
+                        onNavigateToNotices = {
+                            coroutineScope.launch { pagerState.animateScrollToPage(3) }
+                        },
+                        onNavigateToMessMenu = onNavigateToMessMenu,
+                        onNavigateToContacts = onNavigateToContacts
+                    )
+                    1 -> StudentListScreen(
+                        openPending = openPending,
+                        onPendingOpened = { openPending = false },
+                        studentViewModel = studentViewModel,
+                        hostelViewModel = hostelViewModel,
+                        onNavigateToStudentDetails = onNavigateToStudentDetails
+                    )
+                    2 -> AttendanceMainScreen(
+                        attendanceViewModel = attendanceViewModel,
+                        onConfigureScheduleClick = onNavigateToCreateSession,
+                        onLiveAttendanceClick = onNavigateToLiveAttendance,
+                        onHistoryClick = onNavigateToAttendanceHistory
+                    )
+                    3 -> NoticesScreen(
+                        noticeViewModel = noticeViewModel,
+                        onCreateNoticeClick = onNavigateToCreateNotice
+                    )
+                    4 -> MoreScreen(
+                        profileViewModel = profileViewModel,
+                        studentViewModel = studentViewModel,
+                        authViewModel = authViewModel,
+                        onNavigateToStudents = {
+                            coroutineScope.launch { pagerState.animateScrollToPage(1) }
+                        },
+                        onNavigateToHostel = onNavigateToHostel,
+                        onNavigateToRooms = onNavigateToRooms,
+                        onNavigateToContacts = onNavigateToContacts,
+                        onNavigateToMessMenu = onNavigateToMessMenu,
+                        onNavigateToReports = onNavigateToReports,
+                        onNavigateToAttendanceSchedule = onNavigateToCreateSession,
+                        onNavigateToProfile = onNavigateToProfile,
+                        onNavigateToSettings = onNavigateToSettings,
+                        onNavigateToHelp = onNavigateToHelp,
+                        onNavigateToAbout = onNavigateToAbout,
+                        onLoggedOut = onLoggedOut
+                    )
+                }
             }
         }
     }

@@ -7,6 +7,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.CubicBezierEasing
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -66,10 +67,18 @@ fun AppNavHost(
     }
 
     NavHost(
-        enterTransition = { fadeIn(tween(240)) + slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 12 } },
-        exitTransition = { fadeOut(tween(170)) },
-        popEnterTransition = { fadeIn(tween(240)) + slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { -it / 16 } },
-        popExitTransition = { fadeOut(tween(170)) + slideOutHorizontally(tween(250, easing = FastOutSlowInEasing)) { it / 12 } },
+        enterTransition = {
+            fadeIn(tween(300)) + slideInHorizontally(tween(380, easing = CubicBezierEasing(.22f, .75f, .18f, 1f))) { it / 3 }
+        },
+        exitTransition = {
+            fadeOut(tween(290)) + slideOutHorizontally(tween(380, easing = CubicBezierEasing(.22f, .75f, .18f, 1f))) { -it / 5 }
+        },
+        popEnterTransition = {
+            fadeIn(tween(300)) + slideInHorizontally(tween(380, easing = CubicBezierEasing(.22f, .75f, .18f, 1f))) { -it / 5 }
+        },
+        popExitTransition = {
+            fadeOut(tween(290)) + slideOutHorizontally(tween(380, easing = CubicBezierEasing(.22f, .75f, .18f, 1f))) { it / 3 }
+        },
         navController = rootNavController,
         startDestination = ScreenRoute.Splash.route
     ) {

@@ -925,8 +925,15 @@ enum class NavTab(val labelResId: Int, val icon: ImageVector) {
 fun BottomNavBar(
     selected: NavTab,
     onSelect: (NavTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pagerPosition: (() -> Float)? = null
 ) {
+    val fallback by animateFloatAsState(
+        targetValue = selected.ordinal.toFloat(),
+        animationSpec = spring(dampingRatio = .9f, stiffness = 320f),
+        label = "tabTrailPosition"
+    )
+    val trailColor = MaterialTheme.colorScheme.primaryContainer
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -944,8 +951,9 @@ fun BottomNavBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .selectableGroup()
-                    .padding(horizontal = 3.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 3.dp, vertical = 3.dp)
+                    .fluidTabTrail(NavTab.entries.size, { pagerPosition?.invoke() ?: fallback }, trailColor, 42),
+                verticalAlignment = Alignment.Top
             ) {
                 NavTab.entries.forEach { tab ->
                     val isSelected = tab == selected
@@ -955,14 +963,9 @@ fun BottomNavBar(
                         label = "navigationTint"
                     )
                     val scale by animateFloatAsState(
-                        if (isSelected) 1f else .94f,
+                        if (isSelected) 1f else .88f,
                         spring(dampingRatio = 1f, stiffness = 450f),
                         label = "tabScale"
-                    )
-                    val indicator by animateColorAsState(
-                        if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                        animationSpec = tween(180),
-                        label = "navigationIndicator"
                     )
                     Column(
                         modifier = Modifier
@@ -972,13 +975,12 @@ fun BottomNavBar(
                             .selectable(selected = isSelected, role = Role.Tab) { onSelect(tab) }
                             .padding(horizontal = 1.dp, vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                        verticalArrangement = Arrangement.Top
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(width = 42.dp, height = 29.dp)
-                                .graphicsLayer { scaleX = scale; scaleY = scale }
-                                .background(indicator, RoundedCornerShape(15.dp)),
+                                .graphicsLayer { scaleX = scale; scaleY = scale },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -1010,7 +1012,8 @@ fun VedaFloatingBottomNavigation(
     items: List<BottomNavItem>,
     currentRoute: String?,
     onItemSelect: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pagerPosition: (() -> Float)? = null
 ) {
     val selectedTab = when (currentRoute) {
         BottomNavItem.Home.route -> NavTab.Dashboard
@@ -1022,6 +1025,7 @@ fun VedaFloatingBottomNavigation(
     BottomNavBar(
         modifier = modifier,
         selected = selectedTab,
+        pagerPosition = pagerPosition,
         onSelect = { tab ->
             val route = when (tab) {
                 NavTab.Dashboard -> BottomNavItem.Home.route

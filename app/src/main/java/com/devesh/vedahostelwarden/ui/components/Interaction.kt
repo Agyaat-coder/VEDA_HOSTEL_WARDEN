@@ -35,7 +35,12 @@ internal fun rememberTabFeedback(): () -> Unit {
 
 internal fun Modifier.pressMotion(source: MutableInteractionSource): Modifier = composed {
     val pressed by source.collectIsPressedAsState()
-    val factor = animateFloatAsState(if (pressed) .975f else 1f, tween(110), label = "Press")
+    val factor = animateFloatAsState(
+        if (pressed) .955f else 1f,
+        if (pressed) tween(95, easing = FastOutSlowInEasing)
+        else spring(dampingRatio = .82f, stiffness = 520f),
+        label = "Press"
+    )
     graphicsLayer {
         scaleX = factor.value
         scaleY = factor.value
