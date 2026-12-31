@@ -4,6 +4,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -501,13 +504,15 @@ fun VedaButton(
     contentColor: Color = MaterialTheme.colorScheme.onPrimary,
     icon: ImageVector? = null
 ) {
+    val presses = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
+        interactionSource = presses,
         enabled = enabled && !isLoading,
         shape = RoundedCornerShape(12.dp),
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp),
+            .height(52.dp).pressMotion(presses),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
@@ -949,6 +954,11 @@ fun BottomNavBar(
                         animationSpec = tween(180),
                         label = "navigationTint"
                     )
+                    val scale by animateFloatAsState(
+                        if (isSelected) 1f else .94f,
+                        spring(dampingRatio = 1f, stiffness = 450f),
+                        label = "tabScale"
+                    )
                     val indicator by animateColorAsState(
                         if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                         animationSpec = tween(180),
@@ -967,6 +977,7 @@ fun BottomNavBar(
                         Box(
                             modifier = Modifier
                                 .size(width = 42.dp, height = 29.dp)
+                                .graphicsLayer { scaleX = scale; scaleY = scale }
                                 .background(indicator, RoundedCornerShape(15.dp)),
                             contentAlignment = Alignment.Center
                         ) {
