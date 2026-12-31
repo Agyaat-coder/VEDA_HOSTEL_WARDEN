@@ -79,6 +79,11 @@ android {
 }
 
 dependencies {
+    constraints {
+        implementation("androidx.fragment:fragment:1.8.6") {
+            because("Activity Result APIs require Fragment 1.3.0 or newer; upgrade the legacy transitive dependency")
+        }
+    }
     implementation(platform(libs.androidx.compose.bom))
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
