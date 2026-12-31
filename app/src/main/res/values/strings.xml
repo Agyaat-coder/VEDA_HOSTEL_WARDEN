@@ -26,11 +26,11 @@
     <string name="setup_required">SETUP REQUIRED</string>
 
     <!-- Navigation -->
-    <string name="nav_home">HOME</string>
-    <string name="nav_students">STUDENTS</string>
-    <string name="nav_attendance">ATTENDANCE</string>
-    <string name="nav_notices">NOTICES</string>
-    <string name="nav_more">MORE</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_students">Students</string>
+    <string name="nav_attendance">Attendance</string>
+    <string name="nav_notices">Notices</string>
+    <string name="nav_more">More</string>
 
     <!-- Language Selector -->
     <string name="language">Language</string>

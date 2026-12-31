@@ -1,6 +1,10 @@
 package com.devesh.vedahostelwarden.ui.components
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 
@@ -913,68 +917,82 @@ enum class NavTab(val labelResId: Int, val icon: ImageVector) {
 }
 
 @Composable
-fun BottomNavBar(selected: NavTab, onSelect: (NavTab) -> Unit) {
+fun BottomNavBar(
+    selected: NavTab,
+    onSelect: (NavTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 0.dp, vertical = 0.dp),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 10.dp, vertical = 5.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(23.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+            shadowElevation = 3.dp
         ) {
-            NavTab.values().forEach { tab ->
-                val isSelected = tab == selected
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .selectable(selected = isSelected, role = Role.Tab) { onSelect(tab) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup()
+                    .padding(horizontal = 3.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                NavTab.entries.forEach { tab ->
+                    val isSelected = tab == selected
+                    val tint by animateColorAsState(
+                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = tween(180),
+                        label = "navigationTint"
+                    )
+                    val indicator by animateColorAsState(
+                        if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                        animationSpec = tween(180),
+                        label = "navigationIndicator"
+                    )
+                    Column(
                         modifier = Modifier
-                            .background(
-                                Color.Transparent,
-                                RoundedCornerShape(50),
-                            )
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        contentAlignment = Alignment.Center
+                            .weight(1f)
+                            .heightIn(min = 55.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .selectable(selected = isSelected, role = Role.Tab) { onSelect(tab) }
+                            .padding(horizontal = 1.dp, vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = null,
-                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(width = 42.dp, height = 29.dp)
+                                .background(indicator, RoundedCornerShape(15.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = null,
+                                tint = tint,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = stringResource(tab.labelResId),
+                            fontSize = 10.5.sp,
+                            lineHeight = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = tint,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2
                         )
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(tab.labelResId),
-                        style = TextStyle(
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                            fontSize = 11.sp,
-                            letterSpacing = 0.sp
-                        ),
-                        maxLines = 2,
-                        softWrap = true,
-                        textAlign = TextAlign.Center
-                    )
                 }
             }
         }
     }
 }
-
-
-
 
 @Composable
 fun VedaFloatingBottomNavigation(
@@ -991,6 +1009,7 @@ fun VedaFloatingBottomNavigation(
         else -> NavTab.More
     }
     BottomNavBar(
+        modifier = modifier,
         selected = selectedTab,
         onSelect = { tab ->
             val route = when (tab) {
